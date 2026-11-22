@@ -21,7 +21,7 @@ Abre [UPSpotify en el navegador](http://127.0.0.1:8765). Prueba `Gasolina Daddy 
 | [Catálogo inicial sin letras](UPSpotify/catalogo_inicial_sin_letras.csv) | 20.079 pistas con título, artista, género, portada y enlace de reproducción. Es la copia que guardamos antes de incorporar las letras. |
 | [Catálogo con las letras disponibles](UPSpotify/catalogo_artistas_conocidos.csv) | Las mismas 20.079 pistas, de 387 artistas, en el mismo orden. Es el archivo que usa la página al iniciar. |
 
-En el catálogo activo, 12.260 pistas tienen texto en la columna `letra`. Hay 17 letras completas con procedencia registrada, 34 fragmentos registrados y 12.209 textos importados del CSV del proyecto sin fuente ni licencia registradas. Dejamos el repositorio privado. Antes de distribuir ese catálogo públicamente hay que revisar qué textos se pueden compartir.
+En el catálogo activo, 12.260 pistas tienen texto en la columna `letra`. Hay 17 letras completas con procedencia registrada, 34 fragmentos registrados y 12.209 textos importados del CSV del proyecto.
 
 El botón **Letra** abre el texto de la pista dentro de la página. El buscador también usa esa columna para encontrar una canción a partir de palabras o frases. Las letras se guardan como un solo campo CSV por pista, con comillas cuando contienen saltos de línea.
 
