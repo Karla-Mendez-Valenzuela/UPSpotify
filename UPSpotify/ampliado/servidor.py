@@ -24,6 +24,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer, strip_accents_unico
 from threadpoolctl import threadpool_limits
 
 from busqueda_embeddings import EmbeddingsNoDisponibles, IndiceEmbeddings
+from busqueda_voz import IDIOMAS, MAX_BYTES as MAX_VOZ_BYTES, ReconocimientoOcupado, transcribir_subida
 from modelo_genero import resultado_genero
 from rasgos_audio import VERSION_RASGOS, extraer_rasgos
 
@@ -43,6 +44,12 @@ EDICIONES = re.compile(
     r'\s*(?:[\[(](?=[^\])]*(?:remaster|versi[oó]n\s+(?:de\s+)?estudio|radio edit|single version|album version|feat\.?\s|ft\.?\s))[^\])]*[\])]|'
     r'[-–]\s*(?:\d{4}\s+)?(?:remaster\w*|radio edit|single version).*)\s*$', re.IGNORECASE,
 )
+COMANDO_VOZ = re.compile(
+    r'^(?:por favor |please )?'
+    r'(?:busca(?:r|me)?|encuentra|pon(?:me)?|reproduce|quiero escuchar|search for|look for|find|play) '
+    r'(?:(?:la cancion|el tema|the song) )?'
+)
+SWEETALERT_JS = 'sweetalert2-11.26.25.all.min.js'
 
 
 def normalizar(text):
@@ -55,6 +62,13 @@ def clave_exacta(text):
 
 def palabras(text):
     return tuple(re.findall(r'[^\W_]+', normalizar(text)))
+
+
+def acortar_consulta(text):
+    if len(text) <= 250:
+        return text
+    space = text.rfind(' ', 0, 251)
+    return text[:space if space > 0 else 250]
 
 
 def coinciden_prefijos(query, words):
@@ -479,8 +493,92 @@ class Catalogo:
         cosenos[matches] = (scores[matches] + 4) / (norma_consulta * normas_letras)
         return cosenos, matches
 
-    def buscar(self, q, genero='', track_id='', metodo='coseno'):
+    def coincidencia_voz(self, query, subset):
+        text = ' '.join(palabras(query))
+        if len(text.replace(' ', '')) < 5:
+            return None
+        size = len(self.rows)
+        vector = self.vectorizer_caracteres.transform([text])
+        titles, credits = np.split((self.vectores_caracteres[:2 * size] @ vector.T).toarray().ravel(), 2)
+        candidates = set(subset[np.argsort(-titles[subset], kind='stable')[:24]])
+        candidates.update(subset[np.argsort(-credits[subset], kind='stable')[:24]])
+
+        matches = {}
+        for index in candidates:
+            _, artist, _, title_words = self.canciones_sugeridas[index]
+            title = ' '.join(title_words)
+            _, _, names = self.artistas_sugeridos[artist]
+            variants = [title]
+            for name in map(' '.join, names):
+                variants.extend((f'{title} {name}', f'{name} {title}', f'{title} de {name}', f'{title} by {name}'))
+            score = max(SequenceMatcher(None, text, variant).ratio() for variant in variants)
+            key = (artist, title)
+            match = (score, normalizar(self.rows[index]['titulo']) == title, -index)
+            if key not in matches or match > matches[key]:
+                matches[key] = match
+        best = sorted(matches.values(), reverse=True)[:2]
+        if not best or best[0][0] < .82 or (len(best) > 1 and best[0][0] - best[1][0] < .025):
+            return None
+        return -best[0][2]
+
+    def letra_aproximada_voz(self, query, subset, scores):
+        words = palabras(query)
+        size = len(words)
+        if scores is None or size < 5:
+            return None
+        middle = size // 2
+        anchors = (f" {' '.join(words[:middle])} ", f" {' '.join(words[middle:])} ")
+        matches = np.zeros(len(subset), dtype=bool)
+        for pos in np.argsort(-scores, kind='stable')[:96]:
+            if scores[pos] <= 0:
+                break
+            lyrics = self.letras_normalizadas.get(subset[pos], '')
+            if not any(anchor in lyrics for anchor in anchors):
+                continue
+            tokens = lyrics.split()
+            matches[pos] = any(
+                sum(a == b for a, b in zip(words, tokens[start:start + size])) >= size - 1
+                for start in range(len(tokens) - size + 1)
+            )
+        return matches if matches.any() else None
+
+    def consulta_voz(self, transcription):
+        text = ' '.join(transcription.split())
+        if len(text) <= 250:
+            return text
+        if self.vectorizer_letras is not None:
+            vectorizer, vectors, indices = self.vectorizer_letras, self.vectores_letras, self.indices_letras
+        elif not self.comercial:
+            vectorizer, vectors, indices = self.vectorizer, self.vectors, self.index
+        else:
+            return acortar_consulta(text)
+
+        scores = (vectors @ vectorizer.transform([text]).T).toarray().ravel()
+        words = palabras(text)
+        matcher = SequenceMatcher(None, autojunk=False)
+        matcher.set_seq2(words)
+        best = (0, 0., 0)
+        for position in np.argsort(-scores, kind='stable')[:16]:
+            if scores[position] <= 0:
+                break
+            matcher.set_seq1(palabras(self.rows[indices[position]]['letra']))
+            match = matcher.find_longest_match()
+            best = max(best, (match.size, scores[position], match.b))
+        size, _, start = best
+        if size >= 5:
+            return acortar_consulta(' '.join(words[start:start + size]))
+        if size:
+            start = max(0, start - 4)
+            return acortar_consulta(' '.join(words[start:start + 16]))
+        return acortar_consulta(text)
+
+    def buscar(self, q, genero='', track_id='', metodo='coseno', *, voz=False):
         query = normalizar(q)
+        if voz and not self.exactas.get(clave_exacta(query)):
+            spoken = ' '.join(palabras(q))
+            cleaned = COMANDO_VOZ.sub('', spoken)
+            if cleaned and cleaned != spoken:
+                q = query = cleaned
         typed_genre = re.sub(r'^(?:solo|solamente)\s+', '', query)
         selected = genero if genero in self.by_genre else None
         requested_index = self.by_id.get(track_id)
@@ -500,9 +598,14 @@ class Catalogo:
             exact = requested_index
         search_lyrics = not choices and exact is None and not genre_only
         lyric_scores, literal_lyrics = self.puntajes_letras(query, subset) if search_lyrics else (None, None)
+        voice_priority = None
+        if voz and search_lyrics and literal_lyrics is None:
+            match = self.coincidencia_voz(query, subset)
+            voice_priority = subset == match if match is not None else self.letra_aproximada_voz(query, subset, lyric_scores)
         if metodo == 'llm':
             scores = self.indice_para_llm().puntuaciones(q if not genre_only else query)[subset]
-            response = self.respuesta_busqueda(query, subset, scores, exact, metodo=metodo, prioridad=literal_lyrics)
+            priority = literal_lyrics if literal_lyrics is not None else voice_priority
+            response = self.respuesta_busqueda(query, subset, scores, exact, metodo=metodo, prioridad=priority)
             response['metodo'] = 'llm'
             return response
         vector = self.vectorizer.transform([query])
@@ -514,7 +617,8 @@ class Catalogo:
                 scores = lyric_scores
             elif lyric_scores is not None and np.any(lyric_scores > 0):
                 scores = np.maximum(scores, lyric_scores)
-            elif not vector.nnz or any(len(word) >= 3 and word not in self.vectorizer.vocabulary_ for word in palabras(query)):
+            elif voice_priority is None and (not vector.nnz or any(
+                    len(word) >= 3 and word not in self.vectorizer.vocabulary_ for word in palabras(query))):
                 char_scores, _, nearby = self.aproximaciones(query, subset)
                 if nearby:
                     scores = char_scores[subset]
@@ -526,7 +630,8 @@ class Catalogo:
             if requested_index is not None and not np.any(scores > 0):
                 scores = (available_vectors @ self.vectors[exact].T).toarray().ravel()
         response = self.respuesta_busqueda(query, subset, scores, exact,
-                                           solo_positivos=approximate or literal_lyrics is not None)
+                                           solo_positivos=approximate or literal_lyrics is not None,
+                                           prioridad=voice_priority)
         if approximate and response['canciones']:
             response['aproximada'] = True
         return response
@@ -590,6 +695,9 @@ class Solicitud(BaseHTTPRequestHandler):
             self.enviar(200, (HERE / 'web' / 'index.html').read_bytes(), 'text/html; charset=utf-8')
         elif target.path == '/style.css':
             self.enviar(200, (HERE / 'web' / 'style.css').read_bytes(), 'text/css; charset=utf-8', cache='no-cache')
+        elif target.path == '/' + SWEETALERT_JS:
+            self.enviar(200, (HERE / 'web' / 'vendor' / SWEETALERT_JS).read_bytes(),
+                        'application/javascript; charset=utf-8', cache='public, max-age=31536000, immutable')
         elif target.path == '/studio.webp':
             self.enviar(200, (HERE / 'web' / 'studio.webp').read_bytes(), 'image/webp', cache='no-cache')
         elif target.path == '/catalogo.csv':
@@ -639,7 +747,7 @@ class Solicitud(BaseHTTPRequestHandler):
                 genre = params.get('genero', [''])[0]
                 track_id = params.get('id', [''])[0]
                 try:
-                    result = self.catalogo.buscar(query, genre, track_id, metodo=metodo)
+                    result = self.catalogo.buscar(query, genre, track_id, metodo=metodo, voz=params.get('origen') == ['voz'])
                 except EmbeddingsNoDisponibles:
                     self.enviar(503, {'error': 'La búsqueda con embeddings no está disponible. Puedes usar TF-IDF.'})
                     return
@@ -659,27 +767,35 @@ class Solicitud(BaseHTTPRequestHandler):
             size = int(self.headers.get('Content-Length', '0'))
         except ValueError:
             size = 0
-        if not 0 < size <= MAX_AUDIO_BYTES:
-            self.enviar(413, {'error': 'Sube un MP3 o WAV de hasta 16 MB.'})
+        voice = endpoint == '/api/voz'
+        limit = MAX_VOZ_BYTES if voice else MAX_AUDIO_BYTES
+        if not 0 < size <= limit:
+            self.enviar(413, {'error': f'Sube un MP3 o WAV de hasta {limit // (1024 * 1024)} MB.'})
             return
-        if endpoint == '/api/voz':
+        if voice:
+            idioma = parse_qs(target.query).get('idioma', ['auto'])[0]
+            if idioma not in IDIOMAS:
+                self.enviar(400, {'error': 'Selecciona un idioma de reconocimiento válido.'})
+                return
             try:
-                from busqueda_voz import IDIOMAS, transcribir
-                idioma = parse_qs(target.query).get('idioma', ['auto'])[0]
-                if idioma not in IDIOMAS:
-                    self.enviar(400, {'error': 'Selecciona un idioma de reconocimiento válido.'})
-                    return
-                transcription = transcribir(self.rfile.read(size), idioma)
+                self.connection.settimeout(30)
+                transcription = transcribir_subida(self.rfile, size, idioma)
+            except ReconocimientoOcupado as error:
+                self.enviar(503, {'error': str(error)})
+                return
+            except TimeoutError:
+                self.enviar(408, {'error': 'La subida tardó demasiado. Intenta otra vez.'})
+                return
             except (ImportError, RuntimeError):
                 self.enviar(503, {'error': 'El reconocimiento de voz no está disponible.'})
                 return
-            except (OSError, ValueError):
-                self.enviar(422, {'error': 'Sube un MP3 o WAV breve en el que se escuche la letra.'})
+            except ValueError as error:
+                self.enviar(422, {'error': str(error)})
                 return
-            consulta = ' '.join(transcription.split())
-            if len(consulta) > 250:
-                space = consulta.rfind(' ', 0, 251)
-                consulta = consulta[:space if space > 0 else 250]
+            except OSError:
+                self.enviar(422, {'error': 'No pudimos leer el archivo de audio.'})
+                return
+            consulta = self.catalogo.consulta_voz(transcription)
             self.enviar(200, {'transcripcion': transcription, 'consulta': consulta})
             return
         try:

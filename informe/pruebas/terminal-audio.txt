@@ -1,0 +1,8 @@
+Búsqueda por archivo de audio en UPSpotify | HTTPS LAN
+WAV sintético: 104.05 s; voz desde el segundo 100.
+Whisper: Search for Metallica, The Unforgiven.
+Subida y transcripción: 8.65 s.
+
+TF-IDF  #1  The Unforgiven — Metallica
+Qwen    #1  The Unforgiven — Metallica
+10 resultados y 3 canciones similares comprobados.

@@ -3,7 +3,7 @@
 ```mermaid
 flowchart LR
     texto[Consulta escrita] --> consulta[Texto de consulta]
-    audio[Fragmento MP3 o WAV] --> whisper[Whisper local]
+    audio[Archivo MP3 o WAV] --> whisper[Whisper local a 2x]
     whisper --> consulta
     catalogo[CSV con metadatos y textos disponibles] --> tf[Índice TF-IDF]
     catalogo --> qwen[Índice Qwen3-Embedding]
@@ -21,8 +21,9 @@ flowchart LR
 
 ```text
 si la entrada es un archivo de audio
-    transcribir hasta 25 segundos con Whisper local
-    usar la transcripción como consulta
+    acelerar el audio completo a 2x conservando el tono
+    transcribir el archivo con Whisper local
+    escoger un pasaje de la transcripción como consulta
 
 cargar los vectores de las canciones para el método seleccionado
 representar la consulta con TF-IDF o Qwen3-Embedding

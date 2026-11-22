@@ -1,0 +1,10 @@
+> python UPSpotify/ampliado/obtener_catalogo_conocido.py --artista Metallica --directorio tmp/lncs-apple-vivo
+Ecuador: lote consultado (1 ID).
+Artistas identificados: 1. Fichas recibidas: 90.
+
+> python UPSpotify/ampliado/ampliar_catalogo_conocido.py --directorio tmp/lncs-apple-vivo --total 1470
+Candidatas adicionales: 24.
+Pistas: 1470. Artistas: 66. Categorías: 11.
+
+Verificado: 1.470 IDs únicos. Se agregaron 4 fichas.
+Las 1.466 filas de la base se conservaron.

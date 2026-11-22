@@ -1,0 +1,20 @@
+{
+  "id": "2w7xoWUppx2eKPeBt00021YIc",
+  "momentoUtc": "2026-11-22T18:10:29.7106341Z",
+  "resultados": [
+    {
+      "ciudad": "Guayaquil",
+      "pais": "EC",
+      "http": 200,
+      "estado": "finished",
+      "cuerpo": "{\"estado\": \"ok\"}"
+    },
+    {
+      "ciudad": "Buffalo",
+      "pais": "US",
+      "http": 200,
+      "estado": "finished",
+      "cuerpo": "{\"estado\": \"ok\"}"
+    }
+  ]
+}

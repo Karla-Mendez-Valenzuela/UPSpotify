@@ -1,0 +1,30 @@
+{
+  "metodo": "TF-IDF y similitud coseno",
+  "casos": [
+    {
+      "consulta": "Gasolina Daddy Yankee",
+      "resultados_distintos": 10,
+      "recomendaciones_por_resultado": 3,
+      "recomendaciones_en_top_10": 0,
+      "latencia_mediana_ms_local": 40.6,
+      "ejecuciones": 5
+    },
+    {
+      "consulta": "Enter Sandman Metallica",
+      "resultados_distintos": 10,
+      "recomendaciones_por_resultado": 3,
+      "recomendaciones_en_top_10": 0,
+      "latencia_mediana_ms_local": 45.9,
+      "ejecuciones": 5
+    },
+    {
+      "consulta": "solo rock",
+      "resultados_distintos": 10,
+      "recomendaciones_por_resultado": 3,
+      "recomendaciones_en_top_10": 0,
+      "latencia_mediana_ms_local": 28.7,
+      "ejecuciones": 5
+    }
+  ],
+  "limite": "Prueba funcional y tiempo local; no evalúa pertinencia humana ni una publicación web."
+}

@@ -1,0 +1,11 @@
+Búsqueda textual en UPSpotify | HTTPS en la red local
+Mediana en ms; cinco solicitudes medidas por consulta y método.
+
+Consulta                     TF-IDF     Qwen   10 + 3
+-----------------------------------------------------
+Gasolina Daddy Yankee          40.6    897.6       OK
+Enter Sandman Metallica        45.9    892.2       OK
+solo rock                      28.7    750.9       OK
+
+Las tres canciones similares quedan fuera del top 10.
+Esta prueba verifica el funcionamiento y mide latencia.

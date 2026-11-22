@@ -1,0 +1,25 @@
+{
+  "origen": "voz sintética, señal de 440 Hz hasta el segundo 100",
+  "duracion_s": 104.05,
+  "bytes": 4588556,
+  "inicio_voz_s": 100,
+  "tiempo_llamada_voz_s": 8.65,
+  "transcripcion": "Search for Metallica, The Unforgiven.",
+  "consulta": "Search for Metallica, The Unforgiven.",
+  "resultados": [
+    {
+      "metodo": "TF-IDF",
+      "titulo": "The Unforgiven",
+      "artista": "Metallica",
+      "resultados": 10,
+      "similares": 3
+    },
+    {
+      "metodo": "Qwen",
+      "titulo": "The Unforgiven",
+      "artista": "Metallica",
+      "resultados": 10,
+      "similares": 3
+    }
+  ]
+}

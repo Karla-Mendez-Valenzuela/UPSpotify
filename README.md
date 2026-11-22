@@ -1,5 +1,7 @@
 # UPSpotify
 
+El [informe del Proyecto 1](informe/UPSpotify-LNCS.pdf) explica el catálogo, los dos buscadores y las pruebas con audio. La [guía de la entrega](informe/LEEME.md) reúne las fuentes LaTeX, las capturas y los pasos para repetir las pruebas.
+
 Hicimos UPSpotify para encontrar canciones por título, artista, álbum, género o por una frase de la letra. El buscador muestra hasta diez resultados y permite escuchar cada pista desde la página. También se puede subir un audio para buscar por lo que se oye en la letra o para estimar el género del fragmento.
 
 ## Cómo abrir el proyecto
@@ -96,6 +98,6 @@ También incluimos [rellenar_letras_ovh.py](UPSpotify/ampliado/rellenar_letras_o
 
 ## Pruebas con audio
 
-**Buscar por audio** usa Whisper para transcribir hasta 25 segundos de un MP3 o WAV. Luego pasa la transcripción al método de búsqueda elegido. Se prepara con `python -m pip install -r requirements-voz.txt` y `python busqueda_voz.py --preparar`, desde la misma carpeta.
+**Buscar por audio** acepta canciones completas en MP3 o WAV de hasta 15 minutos y 64 MB. El servidor acelera el audio a 2× conservando el tono, transcribe con Whisper y elige un pasaje para el método de búsqueda seleccionado. Se prepara con `python -m pip install -r requirements-voz.txt` y `python busqueda_voz.py --preparar`, desde la misma carpeta.
 
 **Estimar género** analiza los rasgos del sonido y devuelve el género más probable entre 20 clases. Los porcentajes de esa sección son probabilidades del clasificador. La [evaluación del modelo](UPSpotify/ampliado/evaluacion_avanzada.json) registra los resultados sobre 231 pistas de prueba.

@@ -130,9 +130,9 @@ Por ejemplo, «mujer amam» puede sugerir «Mujer Amante». El porcentaje mostra
 corresponde a la similitud del texto.
 
 BONIFICACIONES
-«Buscar por audio» recibe un MP3 o WAV con la letra audible. Whisper transcribe
-los primeros 25 segundos en el propio servidor y la web usa ese texto como
-consulta. Si la detección automática falla, selecciona el idioma del canto.
+«Buscar por audio» recibe un MP3 o WAV de hasta 15 minutos y 64 MB. El servidor
+acelera el audio a 2× conservando el tono, lo transcribe con Whisper y elige un
+pasaje para la búsqueda. Si la detección automática falla, selecciona el idioma.
 Para preparar el reconocimiento local desde la carpeta ampliado:
 
   python -m pip install -r requirements-voz.txt

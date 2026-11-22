@@ -9,6 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&amp;family=DM+Sans:wght@400..800&amp;display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style.css">
+  <script defer src="/sweetalert2-11.26.25.all.min.js"></script>
 </head>
 <body>
   <header class="shell">
@@ -91,11 +92,11 @@
 
         <section class="panel voice" id="buscar-voz" aria-labelledby="voice-title">
           <h2 id="voice-title">Buscar por audio</h2>
-          <p>Sube un MP3 o WAV con un fragmento de la canción. Whisper transcribe los primeros 25 segundos y busca el texto.</p>
+          <p id="voice-guide">Sube la canción completa en MP3 o WAV. UPSpotify la analiza a velocidad 2×. Hasta 15 minutos y 64 MB.</p>
           <form class="upload" id="voice-form">
-            <label for="voice-file">Fragmento de audio</label>
-            <input type="file" id="voice-file" accept=".mp3,.wav,audio/mpeg,audio/wav,audio/x-wav" required>
-            <label for="voice-language">Idioma del fragmento</label>
+            <label for="voice-file">Archivo de audio</label>
+            <input type="file" id="voice-file" accept=".mp3,.wav,audio/mpeg,audio/wav,audio/x-wav" aria-describedby="voice-guide" required>
+            <label for="voice-language">Idioma del audio</label>
             <select id="voice-language">
               <option value="auto">Detección automática</option>
               <option value="es">Español</option>
@@ -196,6 +197,7 @@
     let activeTrack;
     let resultMethod = 'coseno';
     let topTenIds = [];
+    let voiceQuery = '';
 
     function el(name, className = '', content = '') {
       const node = document.createElement(name);
@@ -637,7 +639,7 @@
       results.replaceChildren(list);
     }
 
-    async function loadTracks(endpoint, mode, gotoResults = false) {
+    async function loadTracks(endpoint, mode, gotoResults = false, beforeFocus) {
       currentRequest?.abort();
       const request = new AbortController();
       currentRequest = request;
@@ -692,6 +694,7 @@
         }
         resultStatus.textContent = tracks.length ? '' : exact ? 'No encontramos otros resultados para esta búsqueda.' : mode === 'search' ? 'No encontramos canciones. Prueba otro título, artista o género.' : 'No hay canciones en esta página.';
         if (gotoResults) {
+          beforeFocus?.();
           const destination = exact ? document.querySelector('#featured-title') : resultsTitle;
           destination.scrollIntoView({block: 'start'});
           destination.focus({preventScroll: true});
@@ -705,13 +708,15 @@
       }
     }
 
-    function find(text, trackId) {
+    function find(text, trackId, {voice = false, beforeFocus} = {}) {
       closeSuggestions();
+      voiceQuery = voice ? text : '';
       const params = new URLSearchParams({q: text});
       if (trackId) params.set('id', trackId);
+      if (voice) params.set('origen', 'voz');
       if (!searchMethods.hidden && llmMode.checked) params.set('metodo', 'llm');
       const endpoint = text ? `/api/buscar?${params}` : '/api/inicio';
-      return loadTracks(endpoint, text ? 'search' : 'home', Boolean(text));
+      return loadTracks(endpoint, text ? 'search' : 'home', Boolean(text), beforeFocus);
     }
 
     function browse(page, gotoResults = true) {
@@ -720,7 +725,7 @@
 
     searchMethods.addEventListener('change', () => {
       const text = query.value.trim();
-      if (text) find(text);
+      if (text) find(text, undefined, {voice: text === voiceQuery});
     });
 
     homeLink.addEventListener('click', event => {
@@ -796,19 +801,46 @@
     voiceForm.addEventListener('submit', async event => {
       event.preventDefault();
       const file = document.querySelector('#voice-file').files[0];
-      if (!file) return;
       const submit = voiceForm.querySelector('button');
+      if (!file || submit.disabled) return;
+      if (file.size > 64 * 1024 * 1024) {
+        voiceOutput.replaceChildren(el('p', 'error', 'El archivo supera el límite de 64 MB.'));
+        return;
+      }
+      const alert = window.Swal;
+      const closeNotice = () => {
+        if (alert?.isVisible()) alert.close();
+      };
       submit.disabled = true;
-      voiceOutput.replaceChildren(el('p', 'status', 'Transcribiendo el fragmento…'));
+      voiceOutput.replaceChildren(el('p', 'status', 'Analizando el audio…'));
       try {
+        alert?.fire({
+          title: 'Analizando el audio…',
+          text: 'Las canciones largas pueden tardar más.',
+          theme: 'dark',
+          showConfirmButton: false,
+          showCloseButton: true,
+          closeButtonAriaLabel: 'Cerrar aviso',
+          allowOutsideClick: false,
+          returnFocus: false,
+          didOpen: () => alert.showLoading(),
+        });
         const params = new URLSearchParams({idioma: document.querySelector('#voice-language').value});
         const data = await jsonResponse(`/api/voz?${params}`, {method: 'POST', body: file});
+        const longTranscript = data.transcripcion.length > 250;
         query.value = data.consulta;
-        voiceOutput.replaceChildren(el('strong', '', 'Texto detectado'), el('p', '', data.transcripcion));
-        await find(data.consulta);
+        voiceOutput.replaceChildren(
+          el('strong', '', longTranscript ? 'Texto usado para buscar' : 'Texto detectado'),
+          el('p', '', longTranscript ? data.consulta : data.transcripcion),
+          el('p', 'status', 'Buscando coincidencias…'),
+        );
+        if (alert?.isVisible()) alert.update({title: 'Buscando coincidencias…', text: ''});
+        await find(data.consulta, undefined, {voice: true, beforeFocus: closeNotice});
+        voiceOutput.lastElementChild.remove();
       } catch (error) {
         voiceOutput.replaceChildren(el('p', 'error', error.message));
       } finally {
+        closeNotice();
         submit.disabled = false;
       }
     });

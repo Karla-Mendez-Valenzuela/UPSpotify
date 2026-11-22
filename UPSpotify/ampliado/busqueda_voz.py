@@ -1,8 +1,9 @@
-"""Reconoce palabras de un fragmento de audio con Whisper multilingüe local."""
+"""Reconoce palabras en audio con Whisper multilingüe local."""
 
 import argparse
 import io
 import os
+from fractions import Fraction
 from functools import lru_cache
 from itertools import chain
 from pathlib import Path
@@ -13,10 +14,15 @@ import numpy as np
 
 MODELO = 'small'
 FRECUENCIA = 16_000
-MAX_SEGUNDOS = 25
-MAX_BYTES = 16 * 1024 * 1024
+MAX_MINUTOS = 15
+MAX_BYTES = 64 * 1024 * 1024
+TIEMPO_MUESTRA = Fraction(1, FRECUENCIA)
 IDIOMAS = ('auto', 'es', 'en', 'pt', 'fr', 'it', 'de')
 _reconocimiento = Lock()
+
+
+class ReconocimientoOcupado(RuntimeError):
+    pass
 
 
 def _formato(audio):
@@ -38,12 +44,10 @@ def _formato(audio):
     raise ValueError('Sube un archivo MP3, WAV, M4A, OGG, WebM o FLAC con audio.')
 
 
-def _onda(audio, av):
-    formato = _formato(audio)
-    max_muestras = MAX_SEGUNDOS * FRECUENCIA
-    onda = np.empty(max_muestras, dtype=np.float32)
+def _remuestrear(audio, av):
+    max_muestras = MAX_MINUTOS * 60 * FRECUENCIA
     longitud = 0
-    with av.open(io.BytesIO(audio), mode='r', format=formato) as fuente:
+    with av.open(io.BytesIO(audio), mode='r', format=_formato(audio)) as fuente:
         if not fuente.streams.audio:
             raise ValueError('El archivo no contiene una pista de audio.')
         remuestreador = av.AudioResampler(format='s16', layout='mono', rate=FRECUENCIA)
@@ -51,17 +55,37 @@ def _onda(audio, av):
             if cuadro is not None:
                 cuadro.pts = None
             for convertido in remuestreador.resample(cuadro):
-                muestras = convertido.to_ndarray().ravel()[:max_muestras - longitud]
-                onda[longitud:longitud + muestras.size] = muestras
-                longitud += muestras.size
-            if longitud == max_muestras:
-                break
+                convertido.pts = longitud
+                convertido.time_base = TIEMPO_MUESTRA
+                longitud += convertido.samples
+                if longitud > max_muestras:
+                    raise ValueError(f'El audio puede durar hasta {MAX_MINUTOS} minutos.')
+                yield convertido
     if longitud < FRECUENCIA // 2:
-        raise ValueError('El fragmento debe tener al menos medio segundo de audio.')
-    onda = onda[:longitud]
+        raise ValueError('El archivo debe tener al menos medio segundo de audio.')
+
+
+def _acelerar(cuadros, av):
+    graph = av.filter.Graph()
+    source = graph.add_abuffer(sample_rate=FRECUENCIA, format='s16', layout='mono', time_base=TIEMPO_MUESTRA)
+    tempo = graph.add('atempo', '2.0')
+    source.link_to(tempo)
+    tempo.link_to(graph.add('abuffersink'))
+    graph.configure()
+    for cuadro in chain(cuadros, (None,)):
+        graph.push(cuadro)
+        while True:
+            try:
+                yield graph.pull().to_ndarray().ravel()
+            except (av.error.BlockingIOError, av.error.EOFError):
+                break
+
+
+def _onda(audio, av):
+    onda = np.concatenate(list(_acelerar(_remuestrear(audio, av), av)), dtype=np.float32)
     onda /= 32768.0
-    if np.max(np.abs(onda)) < 0.001:
-        raise ValueError('No se detectó señal audible en el fragmento.')
+    if np.max(np.abs(onda), initial=0) < 0.001:
+        raise ValueError('No se detectó señal audible en el archivo.')
     return onda
 
 
@@ -83,9 +107,24 @@ def _modelo():
 
 
 def transcribir(contenido: bytes, idioma: str = 'auto') -> str:
-    """Devuelve el texto reconocido en los primeros 25 segundos, sin traducir."""
-    if not contenido or len(contenido) > MAX_BYTES:
-        raise ValueError('Sube un fragmento de audio de hasta 16 MB.')
+    """Devuelve el texto reconocido en el audio completo, sin traducir."""
+    return _transcribir(lambda: contenido, idioma)
+
+
+def transcribir_subida(archivo, tamano, idioma):
+    """Lee la subida tras reservar el reconocedor."""
+    def leer():
+        if not 0 < tamano <= MAX_BYTES:
+            raise ValueError('Sube un archivo de audio de hasta 64 MB.')
+        contenido = archivo.read(tamano)
+        if len(contenido) != tamano:
+            raise ValueError('La subida quedó incompleta. Intenta otra vez.')
+        return contenido
+
+    return _transcribir(leer, idioma)
+
+
+def _transcribir(leer, idioma):
     if idioma not in IDIOMAS:
         raise ValueError('Selecciona un idioma de reconocimiento válido.')
     try:
@@ -94,15 +133,18 @@ def transcribir(contenido: bytes, idioma: str = 'auto') -> str:
         raise RuntimeError('Instala las dependencias de voz de requirements-voz.txt.') from error
 
     if not _reconocimiento.acquire(blocking=False):
-        raise RuntimeError('El reconocedor de voz está atendiendo otro fragmento. Vuelve a intentar.')
+        raise ReconocimientoOcupado('Se está analizando otro audio. Intenta en unos momentos.')
     try:
+        contenido = leer()
+        if not contenido or len(contenido) > MAX_BYTES:
+            raise ValueError('Sube un archivo de audio de hasta 64 MB.')
         try:
             onda = _onda(contenido, av)
         except av.error.FFmpegError as error:
             raise ValueError('No se pudo decodificar el audio. Prueba con un MP3 o WAV válido.') from error
         segmentos, _ = _modelo().transcribe(
             onda, language=None if idioma == 'auto' else idioma,
-            task='transcribe', beam_size=3, condition_on_previous_text=False,
+            task='transcribe', beam_size=3, condition_on_previous_text=False, vad_filter=True,
         )
         partes = (segmento.text for segmento in segmentos
                   if segmento.avg_logprob >= -1.3 and segmento.no_speech_prob < 0.85)
