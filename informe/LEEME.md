@@ -2,32 +2,28 @@
 
 Karla Marcela Mendez Valenzuela, Universidad Politécnica Salesiana.
 
-El [PDF final](UPSpotify-LNCS.pdf) usa la plantilla Springer LNCS. El archivo principal es [main.tex](main.tex). Para compilarlo en Overleaf, selecciona `main.tex` como documento principal y usa pdfLaTeX. La carpeta incluye la clase `llncs.cls`, el estilo bibliográfico `splncs04.bst`, las referencias y las figuras.
+El informe tiene nueve páginas y usa la plantilla Springer LNCS. Explica cómo reuní las 20.079 canciones, qué letras y fragmentos incorporé y cómo publiqué la aplicación en Ubuntu. El proyecto de Overleaf está preparado para compilar con pdfLaTeX. [Informe en PDF](UPSpotify-LNCS.pdf) · [Fuente principal en LaTeX](main.tex) · [Proyecto en Overleaf](https://es.overleaf.com/project/6b033269dfe4b41d9406870d)
 
-## Catálogos y código
+## Datos y programas
 
-- [Catálogo inicial sin letras](../UPSpotify/catalogo_inicial_sin_letras.csv) y [catálogo activo con las letras disponibles](../UPSpotify/catalogo_artistas_conocidos.csv).
-- [Adquisición de fichas](../UPSpotify/ampliado/obtener_catalogo_conocido.py), [ampliación y selección](../UPSpotify/ampliado/ampliar_catalogo_conocido.py) y [repertorio de artistas](../UPSpotify/ampliado/artistas_expansion.tsv).
-- [Extracción desde fuentes](../UPSpotify/ampliado/extraer_letras.py), [consulta a lyrics.ovh](../UPSpotify/ampliado/rellenar_letras_ovh.py) e [importación por identificador](../UPSpotify/ampliado/importar_letras.py).
-- [Búsqueda y recomendaciones](../UPSpotify/ampliado/servidor.py), [índice de Qwen](../UPSpotify/ampliado/busqueda_embeddings.py), [reconocimiento de audio](../UPSpotify/ampliado/busqueda_voz.py) y [evaluación de género](../UPSpotify/ampliado/evaluacion_avanzada.json).
+- Reuní los metadatos a partir de las fichas de iTunes para Ecuador y guardé una segunda versión con el texto de las letras. [Catálogo sin letras](../UPSpotify/catalogo_inicial_sin_letras.csv) · [Catálogo que carga la aplicación](../UPSpotify/catalogo_artistas_conocidos.csv)
+- Preparé un repertorio de artistas para consultar sus fichas y seleccionar las canciones que entrarían en el catálogo. [Repertorio de artistas](../UPSpotify/ampliado/artistas_expansion.tsv) · [Adquisición de fichas](../UPSpotify/ampliado/obtener_catalogo_conocido.py) · [Selección de canciones](../UPSpotify/ampliado/ampliar_catalogo_conocido.py)
+- Busqué las letras por título e intérprete, guardé el fragmento cuando correspondía e incorporé los textos del catálogo de trabajo por identificador. [Extracción de letras y fragmentos](../UPSpotify/ampliado/extraer_letras.py) · [Consulta a lyrics.ovh](../UPSpotify/ampliado/rellenar_letras_ovh.py) · [Importación de textos](../UPSpotify/ampliado/importar_letras.py)
 
-## Repetir las pruebas
+## Pruebas en la interfaz
 
-Desde la raíz del repositorio, se puede probar la adquisición en pequeño con una salida independiente.
+Con TF-IDF busqué *Enter Sandman Metallica* y comprobé que la página mostrara el primer resultado y sus tres canciones similares. Luego subí un WAV, seleccioné inglés y elegí Qwen. La pantalla mostró el texto reconocido por Whisper y *The Unforgiven* quedó primero. [Captura de la búsqueda](figuras/web-busqueda.png) · [Captura del WAV cargado](figuras/web-audio.png)
 
-```powershell
-python UPSpotify/ampliado/obtener_catalogo_conocido.py --artista Metallica --directorio tmp/prueba-apple
-python UPSpotify/ampliado/ampliar_catalogo_conocido.py --directorio tmp/prueba-apple --total 1470
-```
+## Cómo repetir las pruebas
 
-Para la búsqueda, inicia el servidor con el catálogo activo y con Ollama y Whisper preparados según el [README](../README.md). En otro terminal ejecuta el verificador. Cada caso se ejecuta una vez de calentamiento y cinco veces para medir.
+Inicia el servidor con el catálogo activo y con Ollama y Whisper preparados. Los comandos siguientes se ejecutan desde la raíz del repositorio en otro terminal. El verificador hace una solicitud de calentamiento y mide cinco por consulta y método. [Preparación de la aplicación](../README.md#cómo-abrir-el-proyecto-en-tu-equipo)
 
 ```powershell
 python UPSpotify/ampliado/verificar_busqueda.py --url http://127.0.0.1:8765 --metodo coseno
 python UPSpotify/ampliado/verificar_busqueda.py --url http://127.0.0.1:8765 --metodo llm
 ```
 
-La prueba de voz usa un WAV sintético generado en Windows. El script antepone cien segundos de tono y envía el archivo resultante a la aplicación.
+Para repetir la carga de audio en Windows, genera el WAV con voz sintética y envíalo a la aplicación. La prueba antepone cien segundos de tono para comprobar que el buscador use voz situada más adelante en el archivo.
 
 ```powershell
 Push-Location informe/pruebas
@@ -36,4 +32,4 @@ python verificar_audio.py --url http://127.0.0.1:8765 --salida audio-nuevo.json
 Pop-Location
 ```
 
-Las salidas que respaldan el informe están en [pruebas](pruebas/). Las figuras reproducen líneas de los registros de terminal. Los archivos generados localmente por otra ejecución pueden presentar tiempos y transcripciones distintos.
+Los tiempos medidos y las transcripciones de otra ejecución pueden variar. [Registros de las pruebas del informe](pruebas/)
