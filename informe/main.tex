@@ -5,7 +5,7 @@
 \usepackage{amsmath,booktabs,graphicx,listings,tabularx,tikz}
 \usepackage[hidelinks]{hyperref}
 \usetikzlibrary{arrows.meta,positioning,calc}
-\graphicspath{{figuras/}}
+\graphicspath{{figuras/}{./}}
 
 \definecolor{codetext}{HTML}{233448}
 \definecolor{codebox}{HTML}{F4F6F8}
@@ -27,54 +27,29 @@
 \maketitle
 
 \begin{abstract}
-UPSpotify es un buscador web que permite encontrar canciones a partir del título, el artista, un género, un fragmento de la letra o un archivo de audio. Para el proyecto construí un catálogo de 20\,079 canciones a partir de fichas del catálogo musical de Apple para Ecuador. Organicé los datos en dos archivos CSV, uno con los metadatos iniciales y otro con los textos que se pudieron incorporar. En la versión final, 12\,260 fichas tienen letra o un fragmento. El buscador compara dos representaciones. La primera usa TF-IDF sobre metadatos y un índice separado para las letras. La segunda usa vectores de 512 dimensiones generados con Qwen3-Embedding mediante Ollama. En ambos casos se calcula la similitud coseno para recuperar hasta diez resultados y, para cada resultado, tres canciones parecidas que quedan fuera de esas diez. También incorporé Whisper para reconocer palabras en archivos de audio y convertirlas en una consulta. En los experimentos ejecuté las mismas tres consultas cinco veces por método. Las treinta ejecuciones cumplieron la regla de los diez resultados y las tres canciones similares por resultado. Una prueba de audio encontró la canción esperada cuando la voz apareció después del segundo cien. Las mediciones permiten comparar el funcionamiento y los tiempos en el servidor usado para el proyecto. Para evaluar la pertinencia general del orden haría falta un conjunto más amplio de consultas con resultados esperados.
+Desarrollé UPSpotify para buscar canciones cuando se recuerda el título, el artista, una frase de la letra o lo que se escucha en un archivo de audio. La aplicación trabaja con 20\,079 canciones del catálogo musical de Apple para Ecuador. De ese total, 12\,260 fichas contienen texto de letra o fragmentos. Para preparar el catálogo crucé los datos de cada canción con las fuentes de letras y con los textos que ya tenía en el CSV de trabajo. La búsqueda usa dos maneras de representar las canciones. Con TF-IDF se da peso a las palabras de las fichas y de las letras. Con Qwen se generan vectores de 512 dimensiones para representar el contenido del texto. En ambos métodos se usa la similitud coseno para devolver diez resultados cuando hay suficientes coincidencias y buscar, para cada resultado, tres canciones similares fuera de ese listado. Instalé la aplicación en un servidor Ubuntu y habilité el acceso por HTTPS. Desde la página probé una consulta escrita y la subida de un archivo que Whisper convirtió en texto para el buscador. También medí los dos métodos con las mismas tres consultas. En las treinta solicitudes medidas se respetó la regla de los diez resultados y las tres canciones similares. TF-IDF respondió más rápido en esa instalación. La prueba con canto real mostró que reconocer palabras en una grabación sigue siendo una limitación.
 
 \keywords{recuperación de información \and canciones \and TF-IDF \and similitud coseno \and embeddings \and Qwen \and Whisper}
 \end{abstract}
 
 \section{Introducción}
 
-A veces recuerdo quién canta una canción, una parte de la letra o cómo suena un pasaje, pero me falta el título. UPSpotify parte de ese problema. La consulta puede combinar datos de la ficha, como \emph{Enter Sandman Metallica}, o puede ser una frase que se escucha en la canción. Después de encontrar una pista, la página permite explorar otras parecidas y reproducir la elegida en un reproductor integrado.
+Cuando se recuerda una frase o el nombre del intérprete, buscar por el título suele ser insuficiente. En UPSpotify reuní esas formas de búsqueda en una página. Por ejemplo, se puede escribir \emph{Enter Sandman Metallica} o introducir una frase reconocible de la letra. Una vez encontrada la pista, la página muestra canciones parecidas y permite abrir el reproductor integrado.
 
 En recuperación musical, Knees y Schedl describen métodos que aprovechan la señal de audio, el contexto de la canción y los datos de escucha \cite{knees2016music}. UPSpotify usa el contexto que aportan las fichas y las letras disponibles. Si la entrada es un audio, las palabras reconocidas se convierten en una consulta sobre ese mismo catálogo.
 
 En recuperación de información se suelen representar la consulta y los documentos como vectores. TF-IDF da más peso a los términos informativos y el coseno hace posible ordenar documentos por la cercanía a la consulta \cite{manning2008,salton1988}. Los embeddings de Qwen ofrecen otra representación que tiene en cuenta el contexto del texto \cite{zhang2025qwen}. El reconocimiento automático del habla agrega una forma de obtener la consulta a partir de audio. Para esa parte usé Whisper \cite{radford2023whisper}.
 
-El propósito fue aplicar el modelo vectorial del curso a un catálogo propio y comprobar el funcionamiento de los dos puntos extra. En la búsqueda escrita, la entrada es un texto y la salida es un listado ordenado. En la búsqueda por audio, primero se extraen palabras reconocibles. En ambos casos, el cálculo de canciones similares toma como referencia una pista del listado.
+Quise comparar TF-IDF y Qwen con el mismo catálogo y comprobar qué ocurre cuando la consulta sale de un audio. Separé la prueba del buscador de la prueba en la interfaz. La primera verifica el orden y la cantidad de resultados; la segunda muestra lo que ocurre al escribir un título o al subir un archivo.
 
 \section{Materiales y métodos}
 \subsection{Construcción del catálogo musical}
 
-Empecé con una selección de intérpretes conocidos de distintos géneros. La primera base comercial reunió 1\,466 pistas de 66 artistas. Para ampliarla, usé una lista de nombres y categorías, resolví los identificadores de los artistas y consulté su música en el catálogo de Ecuador con la API de búsqueda de iTunes. La consulta de canciones se hizo con \texttt{lookup}, pasando los identificadores en lotes. La Fig.~\ref{fig:flujo} resume los pasos desde la consulta a la API hasta la búsqueda en la página.
+El catálogo que usa UPSpotify tiene \textbf{20\,079 canciones de 387 artistas}, distribuidas en 29 géneros de catálogo y 35 categorías de navegación. Para reunirlas preparé una lista de intérpretes de distintos géneros, localicé sus identificadores y consulté el catálogo de Ecuador mediante la API de iTunes. Agrupé los identificadores en las solicitudes para obtener las fichas por lotes. La Fig.~\ref{fig:flujo} muestra cómo se usaron esos datos en el buscador.
 
-De cada respuesta tomé el identificador de la pista, el título, el álbum, la duración, el género informado por Apple y los enlaces. Conservé por separado el artista principal y el crédito que llega en la respuesta, porque algunas pistas son colaboraciones. A partir de los enlaces del catálogo se prepararon las URLs del reproductor y de la portada. En la selección se controlaron identificadores repetidos y variantes con títulos equivalentes para reducir duplicados de ediciones del mismo tema. También se conservaron las etiquetas del catálogo y las categorías usadas para navegar, como rock en español o reguetón.
+De cada ficha tomé el identificador, el título, el álbum, la duración, el género registrado por Apple, la portada y el enlace de reproducción. Conservé el nombre del intérprete principal y el crédito completo para poder identificar las colaboraciones. Revisé los identificadores repetidos y las variantes de título que podían corresponder a distintas ediciones de una canción. Guardé los metadatos en un CSV y preparé una segunda versión con las letras disponibles. Ambos archivos tienen las mismas canciones y los mismos identificadores.
 
-La descarga se hizo con \path{obtener_catalogo_conocido.py}. Para seleccionar las fichas usé \path{ampliar_catalogo_conocido.py} y la lista de artistas \path{artistas_expansion.tsv}. El siguiente bloque muestra una consulta para el identificador de Metallica.
-
-\begin{lstlisting}[language=Python,caption={Ejemplo de consulta del catálogo de Ecuador, con el mismo endpoint usado para la ampliación.}]
-from json import load
-from urllib.parse import urlencode
-from urllib.request import urlopen
-
-args = urlencode({"id": 3996865, "country": "EC",
-                  "entity": "song", "limit": 5})
-with urlopen("https://itunes.apple.com/lookup?" + args) as r:
-    tracks = [row for row in load(r)["results"]
-              if row.get("kind") == "song"]
-\end{lstlisting}
-
-La comparación de los archivos confirmó que el catálogo inicial y el activo tienen los mismos 20\,079 identificadores únicos. Contienen 387 artistas, 29 géneros de catálogo y 35 categorías. El archivo inicial es \path{catalogo_inicial_sin_letras.csv}. La aplicación principal lee \path{catalogo_artistas_conocidos.csv}. Los resultados de una nueva consulta a iTunes pueden variar con el tiempo, por lo que los CSV de la entrega sirven como referencia para reproducir las pruebas.
-
-\begin{figure}[tb]
-\centering
-\capturaprueba{ejecucion-catalogo.png}
-\caption{Salida de una ejecución reducida de los scripts de adquisición. La prueba conserva la base y escribe el resultado en una salida nueva.}
-\label{fig:catalogo}
-\end{figure}
-
-La Fig.~\ref{fig:catalogo} muestra una comprobación pequeña de la adquisición y ampliación con Metallica. Sirve para verificar la consulta y el tratamiento de duplicados sin regenerar el catálogo completo.
-
-\begin{figure}[tb]
+\begin{figure}[!htbp]
 \centering
 \begin{tikzpicture}[
   font=\small, box/.style={draw=black!65,rounded corners=2pt,align=center,
@@ -102,19 +77,16 @@ La Fig.~\ref{fig:catalogo} muestra una comprobación pequeña de la adquisición
 
 \subsection{Búsqueda, extracción e incorporación de letras}
 
-Para incorporar letras trabajé por etapas. \texttt{extraer\_letras.py} cruza las fichas por título y artista con un índice de fuentes; también puede usar el álbum cuando ese dato ayuda a distinguir versiones. Para las páginas identificadas, el script lee el contenido y registra la procedencia, el tipo de texto y el estado de la extracción. \texttt{rellenar\_letras\_ovh.py} implementa una consulta adicional por artista y título. Su propósito es completar celdas vacías a partir de la respuesta de la API, manteniendo el resto de la fila.
+Para encontrar la letra asocié cada ficha con su título y su artista. Usé el álbum cuando hacía falta distinguir dos versiones. El script de extracción abrió las páginas identificadas y tomó el bloque de texto de la canción. Si la ficha tenía asignado un fragmento, el script buscó ese pasaje dentro del texto y guardó solo el tramo que coincidía. También registró la URL de origen y el tipo de texto. Cuando una fuente no daba una coincidencia, esa fila seguía disponible para buscarla por sus metadatos.
 
-La mayor parte del texto disponible se incorporó desde el CSV de trabajo. El emparejamiento se hizo por identificador cuando estaba disponible y se comprobó la correspondencia con artista y título al cruzar los archivos. \texttt{importar\_letras.py} actualiza filas por \texttt{id\_apple}. Al guardar el resultado, \texttt{csv.DictWriter} admite saltos de línea dentro de un campo entre comillas. Así, la letra completa de una ficha ocupa una celda y los saltos de línea se conservan al leer el archivo.
-
-\begin{lstlisting}[language=Python,caption={Operaciones de consulta y lectura del JSON en rellenar\_letras\_ovh.py.}]
-url = f'{API}/{quote(artista, safe="")}/{quote(titulo, safe="")}'
-request = Request(url, headers={'Accept': 'application/json',
-                                'User-Agent': 'UPSpotify-Lyrics/1.0'})
-with urlopen(request, timeout=TIMEOUT) as response:
-    raw = response.read(LIMITE + 1)
-data = json.loads(raw)
-lyric = data.get('lyrics') if isinstance(data, dict) else None
+\begin{lstlisting}[language=Python,caption={Fragmento del script que lee la fuente y prepara la letra o el pasaje para el catálogo.}]
+document, final_url = web.pagina(url)
+lyric = extraer(document, selector, fragment)
+values = dict(letra=lyric, fuente_letra=final_url,
+              licencia_letra=license_info, estado_letra=state)
 \end{lstlisting}
+
+Complementé el cruce con una consulta a la API de lyrics.ovh por artista y título para intentar llenar celdas vacías. La mayor parte de los textos disponibles llegó del CSV de trabajo. Al incorporarlos usé el identificador de la pista cuando estaba disponible y comprobé título e intérprete para hacer el cruce. Guardé cada letra en una sola celda del CSV, con sus saltos de línea. Así pude buscar frases dentro del texto y mostrar la letra en la ficha de la canción.
 
 \begin{table}[tb]
 \caption{Estado de la columna de letras en el catálogo activo. Conteo del CSV de la entrega.}
@@ -135,7 +107,7 @@ Total & 20\,079 \\
 \end{tabular}
 \end{table}
 
-El Cuadro~\ref{tab:letras} muestra qué quedó disponible. En la página, una pista con texto puede mostrar un fragmento cerca del resultado y abrir su letra dentro de UPSpotify. Cuando la consulta coincide con un pasaje del CSV, ese pasaje ayuda a recuperar la canción incluso si se desconoce su título. Los dos CSV y los scripts permiten comprobar de dónde sale cada campo sin depender de la interfaz web.
+El Cuadro~\ref{tab:letras} separa los textos importados, las letras completas y los fragmentos registrados. En la página se puede ver un fragmento de cada ficha con texto y abrir su letra. Las pistas instrumentales y las que todavía carecen de letra se recuperan por campos como el título, el artista o el género.
 
 \subsection{TF-IDF y similitud coseno}
 
@@ -150,7 +122,7 @@ Para las fichas comerciales hay un índice de metadatos y otro de letras. Los t�
 
 Con los vectores normalizados, la Ec.~\eqref{eq:coseno} se reduce al producto punto. El puntaje que aparece en el listado relaciona la consulta con la pista. En el bloque de similares, cada puntaje compara dos pistas. Por ejemplo, una canción puede tener 42,68\,\% con la consulta y una de sus similares puede tener 48,75\,\% con esa canción. Cada porcentaje responde a una comparación distinta.
 
-\begin{lstlisting}[language=Python,caption={Fragmento de servidor.py para obtener el puntaje TF-IDF de la consulta.}]
+\begin{lstlisting}[language=Python,caption={Cálculo del puntaje TF-IDF entre la consulta y las canciones candidatas.}]
 vector = self.vectorizer.transform([query])
 available_vectors = (
     self.vectors if subset is self.index else self.vectors[subset]
@@ -164,7 +136,7 @@ El segundo modo usa \texttt{Qwen3-Embedding-0.6B} a través de Ollama \cite{zhan
 
 Los vectores de las 20\,079 fichas se guardan en un \texttt{.npz} respetando el orden del CSV. El índice lleva una firma del catálogo y un identificador de la versión del modelo para detectar cambios. Al reconstruirlo se pueden reutilizar los vectores de los documentos cuyo texto se mantiene. En una búsqueda, Ollama genera el vector de la consulta con una instrucción de recuperación musical. Después se compara ese vector con la matriz de fichas ya calculada.
 
-\begin{lstlisting}[language=Python,caption={Llamada a Ollama y normalización en busqueda\_embeddings.py.}]
+\begin{lstlisting}[language=Python,caption={Generación de embeddings con Ollama y normalización de los vectores.}]
 respuesta = _ollama('/api/embed', {
     'model': MODELO_EMBEDDINGS,
     'input': textos,
@@ -200,28 +172,18 @@ La búsqueda por audio recibe MP3 o WAV y utiliza el modelo multilingüe \texttt
 
 La consulta de voz aplica ajustes para mejorar el resultado cuando se dicta un título con palabras de instrucción o con errores. Por ejemplo, se retira una instrucción como \emph{search for} si el texto completo no es ya una coincidencia exacta. Después se comparan título y artista por caracteres. Para una frase de letra también se puede verificar si una secuencia contigua coincide salvo en una palabra. El método de búsqueda elegido sigue siendo TF-IDF o Qwen. La Fig.~\ref{fig:audio} documenta una prueba que usa voz en la parte final del archivo.
 
-\subsection{Implementación y reproducción de la prueba}
+\subsection{Publicación de UPSpotify en Ubuntu}
 
-La aplicación usa el servidor HTTP de la biblioteca estándar de Python y una interfaz en HTML, CSS y JavaScript. NumPy y scikit-learn intervienen en la búsqueda vectorial. Ollama sirve Qwen y \texttt{faster-whisper} ejecuta el reconocimiento en el servidor.
+Instalé UPSpotify en una máquina virtual KVM con Ubuntu 26.04 LTS, cuatro CPU virtuales x86-64 y 7,25 GiB de RAM reconocidos por el sistema. Preparé un entorno virtual con Python 3.12.16 y las dependencias de búsqueda y audio. Copié el código del servidor, la interfaz en HTML, CSS y JavaScript, el CSV con las 20\,079 canciones y el modelo de género. También dejé preparado el índice de embeddings, instalé Qwen3-Embedding en Ollama y cargué el modelo pequeño de Whisper. La búsqueda vectorial y la transcripción se ejecutaron en CPU.
 
-El servidor de pruebas es una máquina virtual KVM con cuatro CPU virtuales x86-64 y 7,25 GiB de RAM reconocidos por el sistema. Ejecuta Ubuntu 26.04 LTS y Python 3.12.16. La inferencia se hizo en CPU. Se enviaron las solicitudes desde un equipo Windows a través de HTTPS en la red local. Una comprobación externa del 22 de noviembre de 2026 obtuvo HTTP 200 desde Guayaquil y Buffalo. El enlace usado en la demostración fue \url{https://181.198.85.66/}.
+Al iniciar, Python carga el catálogo y construye sus índices TF-IDF. Para las consultas con Qwen usa los vectores de las canciones que quedaron preparados en el servidor. Cuando el navegador envía un archivo de audio, Whisper reconoce las palabras en Ubuntu y la página usa el texto obtenido para hacer la búsqueda. El servicio de Python queda iniciado con systemd. Caddy recibe las solicitudes HTTPS y las pasa a la aplicación.
 
-El siguiente bloque muestra cómo preparar los dos modelos y repetir la comprobación del buscador. Se ejecuta desde \texttt{UPSpotify/ampliado}. Ollama debe estar activo. Antes de los dos últimos comandos, se inicia la aplicación con \texttt{python servidor.py} en otra terminal.
-
-\begin{lstlisting}[language=bash,caption={Preparación de Qwen y Whisper y ejecución de las pruebas.}]
-python -m pip install -r requirements.txt
-python -m pip install -r requirements-voz.txt
-ollama pull qwen3-embedding:0.6b
-python busqueda_embeddings.py --lote 96
-python busqueda_voz.py --preparar
-python verificar_busqueda.py --metodo coseno
-python verificar_busqueda.py --metodo llm
-\end{lstlisting}
+Para permitir el acceso desde Internet, el firewall dirige el tráfico HTTPS al servidor. El 22 de noviembre de 2026 verifiqué que la aplicación respondía desde Guayaquil y Buffalo con código HTTP 200. El enlace de la demostración fue \url{https://181.198.85.66/}. Las mediciones de tiempo se hicieron desde un equipo Windows en la red local. Las capturas de la interfaz corresponden a pruebas contra ese mismo servidor en la red local.
 
 \section{Experimentos}
 \subsection{Comparación funcional de los buscadores}
 
-Usé tres consultas iguales para ambos métodos. Las dos primeras contienen título y artista y la tercera comprueba el filtro escrito por género. El script \texttt{verificar\_busqueda.py} hace una solicitud de calentamiento y cinco mediciones por combinación. Verifica que se devuelvan diez identificadores diferentes, que cada pista tenga tres recomendaciones distintas y que ninguna recomendación pertenezca a los diez resultados. La consulta \emph{solo rock} comprueba además la etiqueta del género. En total hubo 30 solicitudes medidas.
+Usé tres consultas iguales para los dos métodos. Las dos primeras combinan título y artista. La tercera comprueba si el buscador entiende un filtro de género escrito en la barra. Para cada combinación hice una solicitud de calentamiento y cinco mediciones. Comprobé que hubiera diez resultados distintos, tres recomendaciones por pista y que ninguna de las recomendadas apareciera entre los diez resultados. En \emph{solo rock} también comprobé el género de las pistas devueltas. En total medí 30 solicitudes.
 
 \begin{table}[tb]
 \caption{Mediana de latencia de ida y vuelta por HTTPS en la red local, en ms. Cinco mediciones por consulta y método.}
@@ -238,42 +200,43 @@ solo rock & 28,7 & 750,9 \\
 \end{tabular}
 \end{table}
 
-El Cuadro~\ref{tab:tiempos} y la Fig.~\ref{fig:ejecucion} muestran que ambas representaciones pasaron la prueba de estructura. En estas ejecuciones Qwen tardó más. El costo de generar el vector de una consulta con el modelo es compatible con esa diferencia, aunque la prueba mide la solicitud completa y no separa cada etapa. El experimento verifica funcionalidad y tiempo de respuesta. Para estimar la calidad del orden, harían falta consultas evaluadas con un conjunto de pistas relevantes y una métrica como precisión en los primeros diez resultados \cite{manning2008}.
+Las 30 solicitudes cumplieron esas condiciones. El Cuadro~\ref{tab:tiempos} muestra que TF-IDF respondió en menos de 46 ms de mediana para las tres consultas. Qwen necesitó entre 750,9 y 897,6 ms. Los tiempos corresponden a toda la solicitud, desde el envío hasta la recepción de la respuesta. Para medir qué tan útiles son los primeros puestos se necesita una lista de canciones relevantes para cada consulta y una métrica como precisión en los primeros diez resultados \cite{manning2008}.
 
-\begin{figure}[tb]
+\subsection{Consulta escrita en la interfaz}
+
+Desde el navegador escribí \emph{Enter Sandman Metallica} con el modo TF-IDF. La página mostró \emph{Enter Sandman} como coincidencia exacta y como primera de diez canciones. Para esa pista sugirió \emph{Nothing Else Matters}, \emph{Sad But True} y \emph{Battery}. En la Fig.~\ref{fig:ejecucion} se ven la consulta, el primer puesto y las tres similares.
+
+\begin{figure}[!htbp]
 \centering
-\capturaprueba{ejecucion-busqueda.png}
-\caption{Salida registrada del verificador sobre HTTPS en la red local. Ejecución propia sobre el catálogo de 20\,079 pistas.}
+\capturaprueba{web-busqueda.png}
+\caption{Búsqueda de «Enter Sandman Metallica» con TF-IDF en la interfaz de UPSpotify conectada al servidor Ubuntu.}
 \label{fig:ejecucion}
 \end{figure}
 
-\subsection{Búsqueda por voz y por letra}
+\subsection{Carga de audio en la interfaz}
 
-Para comprobar el flujo de voz, preparé un WAV sintético de 104,05 segundos en el que se menciona \emph{The Unforgiven} y su intérprete después del segundo 100. La subida y el reconocimiento tardaron 8,65 segundos en la red local. La canción apareció en primera posición con TF-IDF y con Qwen. En otra comprobación, Whisper reconoció el título como \emph{The Unforhiven} y la corrección de la consulta permitió recuperar la misma pista.
+En la sección \emph{Buscar por audio} seleccioné un WAV de 104,05 segundos. Preparé la grabación con voz sintética para que el título y el intérprete se escucharan recién después del segundo 100. Elegí inglés, activé \emph{Embeddings con Qwen} y pulsé \emph{Transcribir y buscar}. La página envió el archivo al servidor y mostró el texto reconocido. Con esa consulta, \emph{The Unforgiven}, de Metallica, apareció en primer lugar entre diez canciones. En la Fig.~\ref{fig:audio} se ven el archivo cargado y el resultado.
 
-\begin{figure}[tb]
+\begin{figure}[!htbp]
 \centering
-\capturaprueba{ejecucion-audio.png}
-\caption{Salida registrada de la prueba de audio con la voz situada después del segundo 100. Ejecución propia.}
+\capturaprueba{web-audio.png}
+\caption{Dos recortes de la misma pantalla tras cargar el WAV en UPSpotify. A la derecha se ven el archivo y el texto detectado. A la izquierda aparece el resultado.}
 \label{fig:audio}
 \end{figure}
 
-También probé una frase de la letra de \emph{La Historia de Juan}. Al cambiar una palabra en la consulta de voz, el sistema encontró la pista de Juanes. Cuando distintas versiones comparten la misma letra, la frase puede corresponder a varias fichas. Incluir el intérprete ayuda a distinguirlas.
+En la medición de ese WAV, la subida y el reconocimiento tardaron 8,65 segundos en la red local. \emph{The Unforgiven} apareció en primera posición con TF-IDF y con Qwen. En otra comprobación, Whisper reconoció el título como \emph{The Unforhiven} y el ajuste de la consulta permitió encontrar la misma pista. También probé una frase de \emph{La Historia de Juan} con una palabra cambiada y encontré la pista de Juanes.
 
-Probé además un recorte cantado de 24 segundos y la \href{https://freemusicarchive.org/music/MIT_Symphony_Orchestra/An_Opera_Evening/La_Traviata_Brindisi_Verdi/}{grabación completa del brindis de \emph{La traviata}} de Verdi, interpretado por la MIT Symphony Orchestra. Para esta prueba conté como acierto recuperar la obra, dado que el catálogo contiene versiones de Plácido Domingo. Con TF-IDF, esas versiones quedaron cuarta y quinta con el recorte, y segunda y tercera con la grabación completa. Las diez fichas devueltas por Qwen correspondieron a otras piezas en ambos casos. El registro está en \path{informe/pruebas/canto.json}.
+Para probar canto real usé un recorte de 24 segundos y la \href{https://freemusicarchive.org/music/MIT_Symphony_Orchestra/An_Opera_Evening/La_Traviata_Brindisi_Verdi/}{grabación completa del brindis de \emph{La traviata}} de Verdi, interpretado por la MIT Symphony Orchestra. Busqué una coincidencia con la obra, disponible en el catálogo en versiones de Plácido Domingo. Con TF-IDF, esas versiones quedaron cuarta y quinta con el recorte, y segunda y tercera con la grabación completa. Las diez fichas de Qwen correspondieron a otras piezas en los dos casos.
 
 \subsection{Clasificación de género como función adicional}
 
-Se añadió una opción para estimar el género de un archivo de audio. Este modelo trabaja con rasgos de sonido y fue evaluado por separado del buscador. La variante seleccionada por validación se apoya en una representación de audio de Discogs basada en EfficientNet \cite{alonso2022discogs}. En las mismas 231 pistas de prueba, el modelo anterior acertó 53 casos (22,9\,\%) y la variante con ponderación por artista acertó 68 (29,4\,\%). La etiqueta correcta apareció entre las tres primeras en el 55,0\,\% de los casos de la variante seleccionada. Los resultados completos están en \texttt{evaluacion\_avanzada.json}. Esta prueba mide clasificación de género, una tarea distinta a buscar una canción por lo que dice su letra.
+También incorporé la estimación de género a partir de un archivo de audio. Para ello usé una representación entrenada con datos de Discogs y basada en EfficientNet \cite{alonso2022discogs}. En las mismas 231 pistas de prueba, el modelo anterior acertó 53 casos (22,9\,\%) y la variante con ponderación por artista acertó 68 (29,4\,\%). La etiqueta correcta apareció entre las tres primeras en el 55,0\,\% de los casos de la variante seleccionada.
 
 \section{Conclusiones y prospectivas}
 
-El mismo criterio de similitud coseno permitió usar TF-IDF y Qwen en una interfaz común. Los dos métodos devolvieron diez resultados distintos y tres canciones similares por resultado en las consultas medidas. TF-IDF respondió más rápido en esta instalación. La incorporación de Whisper permitió usar un archivo de audio como entrada y recuperar una canción con la voz situada después del primer minuto. La disponibilidad de texto en 12\,260 de las 20\,079 fichas determina qué parte del catálogo se puede buscar directamente por la letra.
+Pude usar los dos métodos de búsqueda sobre el mismo catálogo y comprobarlos desde la página publicada en Ubuntu. Los resultados cumplen la regla de las tres canciones similares fuera de las diez recuperadas en las consultas medidas. La carga del WAV confirmó que se puede usar como consulta lo que se escucha avanzado el archivo. Con canto acompañado de instrumentos, las posiciones obtenidas muestran que todavía hay margen para mejorar el reconocimiento y la búsqueda.
 
-La siguiente evaluación que haría es preparar consultas por título, artista y letra con respuestas revisadas manualmente. Con ellas podría comparar la posición de las canciones esperadas en ambos métodos y separar errores de transcripción de errores de ordenación. También conviene ampliar la cobertura de letras y probar el reconocimiento con grabaciones de distintas calidades y con el canto acompañado de instrumentos.
-
-\section*{Archivos de la entrega}
-El \href{https://github.com/Karla-Mendez-Valenzuela/UPSpotify}{repositorio de UPSpotify} contiene las fuentes LaTeX y el PDF en la carpeta \texttt{informe}, las salidas de los experimentos en \texttt{informe/pruebas} y el código Python en \texttt{UPSpotify/ampliado}. Los dos CSV de 20\,079 canciones están en \texttt{UPSpotify}. La guía de la entrega indica cómo compilar y repetir las pruebas.
+Para una evaluación más completa, prepararía consultas por título, artista y letra con resultados revisados manualmente. Eso permitiría comparar las posiciones de las canciones esperadas y distinguir los errores de transcripción de los de búsqueda. También ampliaría la cobertura de letras para poder encontrar más pistas por un fragmento.
 
 \bibliographystyle{splncs04}
 \bibliography{referencias}
