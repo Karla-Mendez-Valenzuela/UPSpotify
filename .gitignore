@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.env
+.env.*
+*.pem
+*.key
+*.parcial.npz
+/.playwright-cli/
+/tmp/
+/*.zip

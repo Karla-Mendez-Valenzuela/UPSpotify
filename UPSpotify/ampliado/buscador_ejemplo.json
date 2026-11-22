@@ -1,0 +1,14 @@
+{
+  "url": "https://proveedor.example/buscar",
+  "parametro_titulo": "titulo",
+  "parametro_artista": "artista",
+  "resultados_xpath": "//article[@class='resultado']",
+  "titulo_xpath": ".//h2",
+  "artista_xpath": ".//span[@class='artista']",
+  "enlace_xpath": ".//a[@class='ficha']/@href",
+  "letra_xpath": "//*[@id='letra']",
+  "licencia_xpath": "//*[@id='licencia-letra']",
+  "licencias": {
+    "CC0 1.0": "CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/"
+  }
+}

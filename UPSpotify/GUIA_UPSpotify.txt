@@ -1,0 +1,85 @@
+UPSpotify | Catálogo y clasificación automática de género
+
+CONTENIDO
+Catalogo_UPSpotify.xlsx: catálogo filtrable y balance por género.
+catalogo_upspotify.csv: 1.500 canciones, 15 géneros y 798 artistas únicos.
+indice_letras.jsonl: conteos por término e ID, listos para calcular TF-IDF.
+preparar_datos.py: obtiene audio de investigación y transcripciones vinculadas.
+clasificar_genero.py: entrena y evalúa un clasificador y predice con MP3 o WAV.
+modelo_piloto.joblib y reporte_piloto.json: demostración con audio real y sus métricas.
+
+REPRODUCIR EN LA WEB
+Incluye url_reproductor en un iframe solo cuando se pulse Reproducir, junto
+con título, artista y el enlace original url_jamendo. La URL de investigación
+sirve para preparar el audio local, mientras que el widget de Jamendo sirve
+para escuchar dentro de la aplicación según la disponibilidad del proveedor.
+
+ENTRENAR EL CLASIFICADOR
+Ejecuta los comandos desde la carpeta UPSpotify con Python 3.11 o posterior.
+
+  python -m pip install librosa scikit-learn
+  python preparar_datos.py audio
+  python clasificar_genero.py entrenar --audio-dir audio --reporte reporte_genero.json
+  python clasificar_genero.py predecir ejemplo.mp3
+
+Los MP3 de investigación completos pueden sumar varios GB. Si una descarga
+falla, ejecuta el mismo comando de nuevo. Los archivos ya verificados por
+SHA-256 se conservan. Para probar la descarga con pocos archivos, ejecuta:
+
+  python preparar_datos.py audio --por-genero 1 --particion entrenamiento
+
+Para probar el piloto con tu propio archivo sin descargar el catálogo de audio:
+
+  python -m pip install librosa==1.0.1 scikit-learn==1.9.1
+  python clasificar_genero.py predecir ejemplo.mp3 --modelo modelo_piloto.joblib
+
+El piloto usó 118 audios en total. Sirve para comprobar el flujo de predicción
+y el formato del informe. Usa el entrenamiento completo para sacar conclusiones.
+Los puntajes del modelo permiten ordenar las alternativas, pero no son una
+medida de confianza calibrada.
+
+El catálogo separa los artistas entre entrenamiento, validación y prueba.
+Por cada género hay 70, 15 y 15 canciones, respectivamente. La columna genero
+es la etiqueta objetivo. etiquetas_genero_mtg conserva las etiquetas de
+origen, incluidas las de pistas que combinan varios estilos. El reporte
+cuenta los audios efectivamente usados y mide exactitud, F1 macro y matriz
+de confusión. Para la nota, informen los resultados con las 225 pistas de
+prueba y los errores por género.
+
+LETRAS Y BÚSQUEDA
+El índice contiene conteos de la transcripción automática, con la misma
+clave track_id. Para recuperar el texto de las 1.500 transcripciones desde el
+archivo publicado por los autores, ejecuta:
+
+  python preparar_datos.py letras
+
+Las transcripciones automáticas pueden contener errores. Revisa contra el
+audio los fragmentos que vas a presentar. Para TF-IDF, transforma la consulta
+con el vocabulario e IDF del catálogo. Para embeddings, genera los vectores
+con el mismo modelo de texto para catálogo y consultas, y repite los dos
+rankings: top 10 por consulta y 3 por canción, excluido todo el top 10.
+
+BONIFICACIONES
+Reconocimiento de voz: usa Whisper con un fragmento cantado y muestra la
+transcripción editable antes de buscar. Usa el resultado como consulta.
+Embeddings: usa Qwen3-Embedding-0.6B y compara ambos rankings con TF-IDF.
+La predicción de género y el reproductor son mejoras del producto. Los
+dos puntos opcionales del enunciado corresponden a voz y embeddings.
+https://github.com/openai/whisper
+https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
+
+FUENTES Y ATRIBUCIÓN
+Metadatos, etiquetas y referencia de audio: MTG-Jamendo Dataset, Music
+Technology Group, Universitat Pompeu Fabra, a partir de artistas de Jamendo.
+https://github.com/MTG/mtg-jamendo-dataset
+Metadatos y adaptación académica: CC BY-NC-SA 4.0.
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+La licencia de cada grabación está en licencia_audio. Título, artista y
+página de Jamendo se indican por pista en el catálogo.
+
+Las transcripciones proceden de MulJam, de Zhuo et al., LyricWhiz (ISMIR 2023).
+https://arxiv.org/abs/2306.17103
+https://github.com/zhuole1025/LyricWhiz/tree/0b66527ed2f7ade13944b43364de403f8d99e638/MulJam
+Se seleccionaron pistas por género y artista y se generaron conteos de
+palabras a partir de esas transcripciones. El artículo publica MulJam bajo
+CC BY-NC-SA. Mantengan estas atribuciones al compartir los datos adaptados.

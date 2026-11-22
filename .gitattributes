@@ -1,0 +1,2 @@
+# El índice Qwen valida el SHA-256 de los bytes originales del catálogo.
+*.csv -text

@@ -1,0 +1,34 @@
+{
+  "canciones": 6042,
+  "generos": {
+    "Alternativa": 374,
+    "Blues": 239,
+    "Cantautor": 319,
+    "Country": 177,
+    "Dance": 215,
+    "Electrónica": 438,
+    "Experimental": 179,
+    "Folk": 391,
+    "Funk": 161,
+    "Hip-hop": 432,
+    "Indie": 374,
+    "Jazz": 157,
+    "Latina": 182,
+    "Metal": 210,
+    "Pop": 679,
+    "Punk": 180,
+    "R&B": 159,
+    "Reggae": 365,
+    "Rock": 635,
+    "World music": 176
+  },
+  "tipo_letra": {
+    "MulJam, transcripción automática": 5388,
+    "FMA Labeled, transcripción automática": 642,
+    "Jam-ALT, revisión humana": 12
+  },
+  "reproduccion": {
+    "embed": 5400,
+    "audio": 642
+  }
+}

@@ -1,0 +1,222 @@
+UPSpotify | Búsqueda, catálogo y género por audio
+
+ABRIR EN WINDOWS O EN OTRO EQUIPO
+Desde la carpeta ampliado, con Python 3.12:
+
+  python -m pip install -r requirements.txt
+  python servidor.py
+
+Abre http://127.0.0.1:8765. Con el CSV de artistas conocidos busca por título,
+artista, álbum o género. Prueba «Gasolina Daddy Yankee» o «solo rock». Al
+buscar una canción, aparece la coincidencia exacta y hasta diez resultados
+ordenados por similitud coseno. La primera fila muestra las tres canciones más
+similares fuera del top diez. Para consultar las recomendaciones de cualquier
+otro resultado, pulsa «Escuchar» y revisa el bloque debajo del reproductor.
+Mientras escribes, puedes elegir una búsqueda, un artista o una canción en
+las sugerencias. Prueba «rata b» para encontrar a Rata Blanca.
+«Descargar CSV» guarda una copia del catálogo que cargó el servidor.
+
+Para acceder desde esta red local, inicia con:
+
+  python servidor.py --host 192.168.0.33 --puerto 8766
+
+Abre http://192.168.0.33:8766 en un equipo de la misma red. Si cambia la IP de
+esta máquina, usa la IP nueva al iniciar el servidor y al abrir la página.
+
+El reproductor oficial de Apple Music funciona dentro de la página. Pulsa ▶
+en el reproductor para escuchar. En una IP HTTP, el navegador puede dejar el
+reproductor integrado en modo adelanto. Debajo del reproductor, «Letra» abre
+el texto disponible en el catálogo dentro de UPSpotify. Al subir un MP3 o WAV,
+el clasificador estima su género a partir del archivo local.
+
+Para habilitar HTTPS integrado usa un certificado PEM de confianza para los
+equipos que abren UPSpotify, emitido para la dirección o nombre con que entran.
+Inicia el servidor con --certificado certificado.pem --clave clave.pem además
+de --host y --puerto. Abre la dirección con https://.
+
+CATÁLOGO DE ARTISTAS CONOCIDOS
+../catalogo_artistas_conocidos.csv contiene 20.079 canciones de 387 artistas,
+29 géneros y 35 categorías, con portada y enlace a cada pista de Apple Music
+Ecuador. Incluye Poison, Alice Cooper, Bajo Sueños, WarCry y Rata Blanca, además de rock de
+los 80, música clásica, música ecuatoriana, salsa, jazz y reguetón. La categoría
+Rock de los 80 usa la fecha de edición registrada para cada ficha.
+El catálogo amplía la búsqueda y las recomendaciones. El clasificador de audio
+usa sus 20 clases entrenadas y analiza el MP3 o WAV que suba el usuario.
+Cuando una ficha tiene texto autorizado, «Letra» lo abre dentro de UPSpotify
+con los créditos y la licencia. El buscador también encuentra canciones a
+partir de fragmentos de esas letras. En el mismo panel se indica si falta la
+letra o si la pista es instrumental.
+
+Para importar letras, usa un CSV UTF-8 con id_apple, letra, fuente_letra y
+licencia_letra. El permiso debe permitir guardar el texto en el catálogo y
+usarlo para búsqueda, visualización y descarga del CSV. Usa campos CSV entre
+comillas para saltos de línea. Para importar solo parte de una letra, añade
+estado_letra con el valor «fragmento autorizado». Desde la carpeta ampliado,
+ejecuta «python importar_letras.py archivo.csv». Actualiza el índice de Qwen
+antes de reiniciar el servidor. El importador incorpora los textos por ID.
+
+EXTRAER LETRAS DESDE PÁGINAS AUTORIZADAS
+Desde la carpeta ampliado:
+
+  python -m pip install -r requirements-scraping.txt
+  python extraer_letras.py --procesos 4 --salida ../catalogo_con_letras_scraping.csv
+
+El modo predeterminado recorre todo el catálogo y busca coincidencias de título
+y artista en indice_fuentes_letras.csv. Normaliza mayúsculas, tildes y signos.
+Si el índice incluye álbum, los tres campos deben coincidir. Las coincidencias
+ambiguas quedan pendientes. El programa consulta por HTTPS las fuentes de las
+grabaciones identificadas. La cobertura depende del índice disponible.
+--procesos controla cuántos subprocesos consultan dominios en paralelo. El
+valor predeterminado es 4. Las consultas del mismo dominio comparten la pausa
+de robots.txt, incluidas las redirecciones. Usa --procesos 1 para una ejecución
+secuencial. El proceso principal reúne los resultados y escribe un solo CSV.
+Para algunos fragmentos, el programa consulta una edición fija de la colección
+histórica de Hymnary.org publicada por Open Christian Data. Se descarga una vez
+por ejecución y se comprueba que contiene el fragmento asociado a la grabación.
+https://hymnary.org
+https://github.com/OpenChristianData/open-christian-data/tree/main/data/hymns/hymnary-pd
+
+--indice permite usar otro CSV con titulo, artista, album opcional, url,
+selector_xpath, licencia_letra, estado_letra y fragmento. --fuentes conserva
+el modo manual por id_apple de fuentes_letras_ejemplo.csv. En estos dos modos,
+añade --dominio por cada dominio permitido. Usa «texto autorizado» con
+fragmento vacío para una letra completa, o «fragmento autorizado» con las
+palabras que deben aparecer en la página. El selector identifica el bloque de
+la letra. Cada fuente debe permitir reutilizar el texto en el CSV.
+
+BÚSQUEDA WEB POR TÍTULO Y ARTISTA
+--buscador envía el título y el artista de cada pista pendiente a un buscador
+web. Configura el sitio una sola vez a partir de buscador_ejemplo.json. El
+dominio .example es ficticio. Reemplaza la URL, los nombres de sus parámetros
+y los selectores XPath con los de un proveedor que autorice la extracción y
+redistribución de letras. Configura en licencias las marcas de permiso que
+aparecen en las páginas, junto con el crédito que se debe guardar en el CSV.
+
+  python extraer_letras.py --buscador buscador.json --dominio dominio-del-proveedor --procesos 4 --salida ../catalogo_letras.csv
+
+El programa exige coincidencia de título y artista, y de álbum cuando se
+configura album_xpath. estado_letra puede ser «fragmento autorizado» si el
+proveedor ofrece un extracto. El registro indica las pistas por consultar,
+el progreso y las coincidencias, ambigüedades, licencias y errores de fuente.
+Las pausas entre consultas se comparten entre subprocesos.
+
+--catalogo permite indicar otro CSV base con el esquema de UPSpotify. La
+salida conserva todas las pistas, portadas y enlaces de reproducción. Si una
+fuente falta, rechaza la consulta o cambia de estructura, se conserva la ficha
+existente y el programa informa cuántas letras y fragmentos quedaron guardados.
+
+CATÁLOGO ALTERNATIVO CON LETRAS
+Inicia con «python servidor.py --catalogo upspotify_con_letras.csv» para buscar
+frases de las letras. La reproducción usa Jamendo y Free Music Archive.
+upspotify_con_letras.csv es un CSV UTF-8 con 6.042 canciones en 20 géneros.
+Cada fila tiene título, artista, género, texto, fuente, enlace de reproducción
+e indicación de licencia. Se conservaron las 1.500 canciones de la versión
+anterior. Se priorizó que todas tuvieran texto; la cantidad varía por género.
+El material incluye 5.388 transcripciones de MulJam, 642 transcripciones de
+FMA Labeled y 12 transcripciones de Jam-ALT revisadas por personas. Las letras
+automáticas pueden omitir o confundir palabras. El CSV indica el origen por fila.
+portadas.json relaciona los IDs de las 6.042 canciones con 5.962 enlaces de
+portada de los proveedores y 80 ilustraciones para pistas sin portada disponible.
+
+BÚSQUEDA
+TF-IDF y similitud coseno devuelven hasta diez canciones y tres recomendaciones
+por resultado. Las recomendaciones se comparan con la canción seleccionada y
+excluyen todo el top diez de la consulta. El catálogo de artistas conocidos
+busca sobre metadatos y las letras disponibles. El catálogo alternativo usa
+sus letras como documentos.
+En el catálogo comercial, las consultas con errores de escritura pueden
+encontrar coincidencias por similitud coseno entre fragmentos de caracteres.
+Por ejemplo, «mujer amam» puede sugerir «Mujer Amante». El porcentaje mostrado
+corresponde a la similitud del texto.
+
+BONIFICACIONES
+«Buscar por audio» recibe un MP3 o WAV con la letra audible. Whisper transcribe
+los primeros 25 segundos en el propio servidor y la web usa ese texto como
+consulta. Si la detección automática falla, selecciona el idioma del canto.
+Para preparar el reconocimiento local desde la carpeta ampliado:
+
+  python -m pip install -r requirements-voz.txt
+  python busqueda_voz.py --preparar
+
+«Embeddings con Qwen» calcula similitud coseno con vectores de Qwen3-Embedding
+para buscar y recomendar. Para preparar el modelo y el índice con Ollama activo:
+
+  ollama pull qwen3-embedding:0.6b
+  python busqueda_embeddings.py --lote 96
+
+El índice cubre las 20.079 pistas. Al reconstruirlo, se reutilizan los vectores
+de las fichas cuyo texto de entrada no ha cambiado. Consulta
+METODOLOGIA_UPSpotify.md para ver el flujo de los dos modos y sus recomendaciones.
+
+VERIFICACIÓN DE LA PRÁCTICA
+El clasificador de género se usa únicamente al subir un audio. El modelo de
+coseno vectorial sigue a cargo de la búsqueda y de las tres recomendaciones.
+El script verificar_busqueda.py comprueba esta regla y mide tiempo de respuesta
+local. No mide relevancia juzgada por personas.
+
+Para completar la entrega faltan la publicación en un servidor accesible al
+docente, el informe Springer LNCS de 6 a 12 páginas con PDF y fuentes LaTeX,
+y la preparación de la defensa oral.
+
+CLASIFICACIÓN AUTOMÁTICA
+Con el modelo guardado se puede predecir también sin el navegador:
+
+  python modelo_avanzado.py predecir fragmento.wav
+
+El modelo Discogs-EffNet de Essentia analiza hasta los primeros doce segundos.
+El ajuste local usa fragmentos de MTG-Jamendo y separa los artistas por
+partición. Se elige el clasificador en validación y se compara el resultado con
+el anterior en las mismas 231 pistas de prueba. evaluacion_transferencia.json
+contiene exactitud, F1 macro, top 3 y matrices de confusión de ambos modelos.
+La clasificación devuelve el género más probable y dos alternativas.
+En una primera actualización pasó de 28 a 53 aciertos de 231 (12,1 % a 22,9 %).
+En la segunda se probó el transformador MAEST y su combinación con EffNet.
+MAEST solo obtuvo 55 de 231 (23,8 %). La selección por validación eligió
+EffNet ponderado por artista, con 68 de 231 (29,4 %) y top 3 de 55,0 %.
+evaluacion_avanzada.json conserva las matrices, la comparación y los mismos
+identificadores de prueba. La aplicación usa el modelo seleccionado.
+
+Para reproducir la comparación, usa los vectores incluidos:
+
+  python modelo_avanzado.py entrenar
+
+El CSV metadatos_entrenamiento.csv corresponde al inventario de audio de
+MTG-Jamendo. El reporte registra qué cantidad de grabaciones se usó realmente.
+FMA y Jam-ALT se añadieron al buscador para ampliar la cobertura de letras;
+las grabaciones añadidas desde FMA no formaron parte de esta evaluación.
+
+Discogs-EffNet, Music Technology Group, Universitat Pompeu Fabra. El archivo
+ONNX se redistribuye sin modificar bajo CC BY-NC-SA 4.0. El hash SHA-256 es
+a280825b334797cf677939db8cd5762c0392aedd0ca6415dbc1cd083f045e43c.
+https://essentia.upf.edu/models.html#discogs-effnet
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+
+MAEST, Alonso-Jiménez, Serra y Bogdanov, ISMIR 2023. La versión del proyecto
+extrae el séptimo bloque y cuantiza los pesos del grafo oficial para ejecutar
+el experimento en CPU. El ONNX adaptado conserva CC BY-NC-SA 4.0. Su SHA-256 es
+47407be9381aeb8fee886ea5ede2815b7109d23371d0d72ceba7559958157190.
+https://arxiv.org/abs/2309.16418
+https://essentia.upf.edu/models.html#maest
+
+FUENTES Y ATRIBUCIÓN
+MTG-Jamendo Dataset, Bogdanov et al., Music Technology Group, UPF.
+https://mtg.github.io/mtg-jamendo-dataset/
+Los metadatos adaptados de MTG-Jamendo mantienen CC BY-NC-SA 4.0.
+Cada grabación de Jamendo conserva la licencia indicada en el CSV.
+
+MulJam, Zhuo et al., LyricWhiz, ISMIR 2023, transcripciones CC BY-NC-SA.
+https://arxiv.org/abs/2306.17103
+Jam-ALT, Benchmark de ISMIR 2024, transcripciones revisadas por personas.
+https://audioshake.github.io/jam-alt/
+
+Free Music Archive, Defferrard et al., ISMIR 2017, y FMA Labeled Text,
+Reuben Fernandes, transcripciones de Gemini. Los metadatos de etiquetado se
+publican como CC0 según el autor. El CSV conserva la licencia de cada grabación.
+https://github.com/mdeff/fma
+https://huggingface.co/datasets/Reubencf/fma-labeled-text
+Las portadas se cargan de Jamendo y Free Music Archive, manteniendo los enlaces
+a las fichas originales de las canciones.
+
+La demo está preparada para uso académico. La búsqueda por voz y el ranking
+con embeddings de un LLM son ampliaciones independientes del clasificador
+de géneros incluido.

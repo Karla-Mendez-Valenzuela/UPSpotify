@@ -1,0 +1,851 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111018">
+  <title>UPSpotify | Busca y escucha música</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&amp;family=DM+Sans:wght@400..800&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="shell">
+    <div class="shell-inner">
+      <a href="/" class="wordmark"><span class="mark" aria-hidden="true"></span>UPSpotify</a>
+      <nav class="main-nav" aria-label="Navegación">
+        <a class="shell-link" id="open-home" href="/" aria-current="page"><span class="nav-icon discover" aria-hidden="true"></span>Descubrir</a>
+        <a class="shell-link" id="open-catalog" href="#catalogo"><span class="nav-icon catalog" aria-hidden="true"></span>Catálogo</a>
+        <a class="shell-link" href="#clasificar"><span class="nav-icon classifier-icon" aria-hidden="true"></span>Clasificar audio</a>
+      </nav>
+      <a class="shell-link shell-download" href="/catalogo.csv" download><span class="nav-icon download-icon" aria-hidden="true">↓</span>Descargar CSV</a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="workspace">
+      <div class="library">
+        <section class="hero" aria-labelledby="hero-title">
+          <div class="hero-copy">
+            <h1 id="hero-title">Encuentra tu próxima canción.</h1>
+            <p id="search-guide">Busca por canción, artista o género y escucha aquí mismo.</p>
+            <fieldset id="search-methods" class="search-methods" hidden>
+              <legend class="visually-hidden">Método de búsqueda</legend>
+              <label><input type="radio" name="metodo" value="coseno" checked>TF-IDF</label>
+              <label><input type="radio" name="metodo" value="llm" id="mode-llm">Embeddings con Qwen</label>
+            </fieldset>
+            <form id="search" class="query" role="search">
+              <label class="visually-hidden" for="query">Buscar canciones</label>
+              <input type="search" id="query" name="q" maxlength="250" placeholder="Canción, artista o género" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="search-suggestions" aria-expanded="false">
+              <button type="submit" class="primary">Buscar</button>
+              <ul id="search-suggestions" class="suggestions" role="listbox" aria-label="Sugerencias de búsqueda" hidden></ul>
+            </form>
+            <div class="examples" id="examples" aria-label="Buscar por género">
+              <button type="button" class="chip" data-query="solo rock">Rock</button>
+              <button type="button" class="chip" data-query="reguetón">Reguetón</button>
+              <button type="button" class="chip" data-query="jazz">Jazz</button>
+              <button type="button" class="chip" data-query="música clásica">Clásica</button>
+              <a class="voice-link" href="#buscar-voz">Buscar por audio</a>
+            </div>
+          </div>
+        </section>
+        <section id="catalogo" aria-labelledby="results-title">
+          <section id="featured" class="featured" aria-labelledby="featured-title" hidden>
+            <h2 id="featured-title" tabindex="-1">Coincidencia exacta</h2>
+            <div id="featured-track"></div>
+          </section>
+          <div class="results-head">
+            <h2 id="results-title" tabindex="-1">Descubre música</h2>
+            <p class="counter" id="counter"></p>
+          </div>
+          <p class="status" role="status" id="result-status">Cargando el catálogo…</p>
+          <ol class="tracklist" id="results" data-mode="home" aria-labelledby="results-title"></ol>
+          <nav class="pagination" id="pagination" aria-label="Páginas del catálogo" hidden>
+            <button type="button" id="previous-page">Anterior</button>
+            <form class="jump" id="jump-page">
+              <label for="page-number">Página</label>
+              <input id="page-number" type="number" min="1" step="1" required>
+              <button type="submit">Ir</button>
+            </form>
+            <button type="button" id="next-page">Siguiente</button>
+          </nav>
+        </section>
+      </div>
+
+      <aside class="panels" aria-label="Escuchar, buscar y clasificar">
+        <section class="panel player" id="player" aria-labelledby="player-title">
+          <h2 id="player-title" tabindex="-1">Reproductor</h2>
+          <div class="player-empty" id="player-empty">
+            <span class="player-symbol" aria-hidden="true"></span>
+            <p>Elige una canción para escucharla.</p>
+          </div>
+          <div class="player-body" id="player-body" aria-live="polite"></div>
+        </section>
+
+        <section class="panel" id="player-recommendations" aria-labelledby="recommendations-title" hidden>
+          <h2 id="recommendations-title">Canciones más similares</h2>
+          <p class="status" id="recommendations-status" role="status"></p>
+          <ul class="recommendations" id="recommendations" aria-labelledby="recommendations-title"></ul>
+        </section>
+
+        <section class="panel voice" id="buscar-voz" aria-labelledby="voice-title">
+          <h2 id="voice-title">Buscar por audio</h2>
+          <p>Sube un MP3 o WAV con un fragmento de la canción. Whisper transcribe los primeros 25 segundos y busca el texto.</p>
+          <form class="upload" id="voice-form">
+            <label for="voice-file">Fragmento de audio</label>
+            <input type="file" id="voice-file" accept=".mp3,.wav,audio/mpeg,audio/wav,audio/x-wav" required>
+            <label for="voice-language">Idioma del fragmento</label>
+            <select id="voice-language">
+              <option value="auto">Detección automática</option>
+              <option value="es">Español</option>
+              <option value="en">Inglés</option>
+              <option value="it">Italiano</option>
+              <option value="fr">Francés</option>
+              <option value="pt">Portugués</option>
+              <option value="de">Alemán</option>
+            </select>
+            <button class="primary" type="submit">Transcribir y buscar</button>
+          </form>
+          <div class="genre-output" id="voice-output" role="status" aria-live="polite"></div>
+        </section>
+
+        <section class="panel classifier" id="clasificar" aria-labelledby="genre-title">
+          <h2 id="genre-title">Clasificar audio</h2>
+          <p>Sube un fragmento MP3 o WAV de hasta 16 MB para identificar su género.</p>
+          <form class="upload" id="genre-form">
+            <label for="audio-file">Archivo de audio</label>
+            <input type="file" id="audio-file" accept=".mp3,.wav,audio/mpeg,audio/wav,audio/x-wav" required>
+            <button class="primary" type="submit">Identificar género</button>
+          </form>
+          <div class="genre-output" id="genre-output" role="status" aria-live="polite"></div>
+        </section>
+      </aside>
+    </div>
+    <footer class="footer">UPSpotify · Proyecto académico de búsqueda musical</footer>
+  </main>
+
+  <dialog id="lyrics-dialog" class="lyrics-dialog" aria-labelledby="lyrics-title">
+    <header class="lyrics-head">
+      <div id="lyrics-cover"></div>
+      <div>
+        <h2 id="lyrics-title">Letra</h2>
+        <p class="meta" id="lyrics-artist"></p>
+      </div>
+      <form method="dialog"><button type="submit" id="close-lyrics" class="listen">Cerrar</button></form>
+    </header>
+    <div class="lyrics-body">
+      <p id="lyrics-status" class="status" role="status"></p>
+      <p id="lyrics-note" class="meta" hidden></p>
+      <p id="lyrics-source" class="song-links" hidden></p>
+      <div id="lyrics-text" class="lyrics-text"></div>
+    </div>
+  </dialog>
+
+  <script>
+    'use strict';
+
+    const number = new Intl.NumberFormat('es-EC');
+    const percentage = new Intl.NumberFormat('es-EC', {style: 'percent', maximumFractionDigits: 2});
+    const homeLink = document.querySelector('#open-home');
+    const catalogLink = document.querySelector('#open-catalog');
+    const search = document.querySelector('#search');
+    const searchMethods = document.querySelector('#search-methods');
+    const llmMode = document.querySelector('#mode-llm');
+    const searchGuide = document.querySelector('#search-guide');
+    const query = document.querySelector('#query');
+    const suggestions = document.querySelector('#search-suggestions');
+    const results = document.querySelector('#results');
+    const resultStatus = document.querySelector('#result-status');
+    const resultsTitle = document.querySelector('#results-title');
+    const featured = document.querySelector('#featured');
+    const featuredTrack = document.querySelector('#featured-track');
+    const counter = document.querySelector('#counter');
+    const pagination = document.querySelector('#pagination');
+    const nextPage = document.querySelector('#next-page');
+    const previousPage = document.querySelector('#previous-page');
+    const pageNumber = document.querySelector('#page-number');
+    const player = document.querySelector('#player');
+    const playerTitle = document.querySelector('#player-title');
+    const playerEmpty = document.querySelector('#player-empty');
+    const playerBody = document.querySelector('#player-body');
+    const recommendationPanel = document.querySelector('#player-recommendations');
+    const recommendationStatus = document.querySelector('#recommendations-status');
+    const recommendationList = document.querySelector('#recommendations');
+    const voiceForm = document.querySelector('#voice-form');
+    const voiceOutput = document.querySelector('#voice-output');
+    const genreForm = document.querySelector('#genre-form');
+    const genreOutput = document.querySelector('#genre-output');
+    const lyricsDialog = document.querySelector('#lyrics-dialog');
+    const lyricsTitle = document.querySelector('#lyrics-title');
+    const lyricsArtist = document.querySelector('#lyrics-artist');
+    const lyricsCover = document.querySelector('#lyrics-cover');
+    const lyricsStatus = document.querySelector('#lyrics-status');
+    const lyricsNote = document.querySelector('#lyrics-note');
+    const lyricsText = document.querySelector('#lyrics-text');
+    const lyricsSource = document.querySelector('#lyrics-source');
+    let currentRequest;
+    let currentLyrics;
+    let currentRecommendations;
+    let suggestionRequest;
+    let suggestionDelay;
+    let suggestionChoices = [];
+    let activeSuggestion = -1;
+    let lyricOrigin;
+    let catalogPage = 1;
+    let activeTrack;
+    let resultMethod = 'coseno';
+    let topTenIds = [];
+
+    function el(name, className = '', content = '') {
+      const node = document.createElement(name);
+      node.className = className;
+      node.textContent = content;
+      return node;
+    }
+
+    function similarityLabel(value) {
+      if (!Number.isFinite(value) || value < 0 || value > 1) return '';
+      if (value > 0 && value < 0.0001) return `Similitud inferior al ${percentage.format(0.0001)}`;
+      return `Similitud ${percentage.format(value)}`;
+    }
+
+    function httpsUrl(value) {
+      try {
+        const url = new URL(value);
+        return url.protocol === 'https:' && !url.username && !url.password ? url : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function link(value, label) {
+      const url = httpsUrl(value);
+      if (!url) return null;
+      const a = el('a', '', label);
+      a.href = url.href;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      return a;
+    }
+
+    function coverUrl(value, large = false) {
+      if (typeof value !== 'string' || !value.trim()) return null;
+      try {
+        const url = new URL(value, location.origin);
+        if (url.username || url.password || (url.origin !== location.origin && url.protocol !== 'https:')) return null;
+        if (large && url.hostname.endsWith('.mzstatic.com')) {
+          url.pathname = url.pathname.replace(/\/\d+x\d+bb(?=\.[a-z]+$)/i, '/400x400bb');
+        }
+        return url.href;
+      } catch {
+        return null;
+      }
+    }
+
+    function cover(track, eager = false, large = false) {
+      const image = document.createElement('img');
+      const fallback = `${location.origin}/portada?${new URLSearchParams({id: track.id})}`;
+      const original = coverUrl(track.imagen_url) ?? fallback;
+      image.className = 'cover';
+      image.alt = '';
+      image.loading = eager ? 'eager' : 'lazy';
+      image.decoding = 'async';
+      image.src = large ? coverUrl(original, true) : original;
+      if (track.imagen_tipo === 'generada' || image.src === fallback) image.title = 'Portada ilustrativa';
+      image.addEventListener('error', () => {
+        if (!image.hasAttribute('src')) return;
+        if (image.src === fallback) image.removeAttribute('src');
+        else if (image.src !== original) image.src = original;
+        else {
+          image.title = 'Portada ilustrativa';
+          image.src = fallback;
+        }
+      });
+      return image;
+    }
+
+    async function jsonResponse(url, options) {
+      const response = await fetch(url, options);
+      const data = await response.json().catch(() => {
+        throw new Error('El servidor no devolvió una respuesta válida.');
+      });
+      if (!response.ok || data.error) throw new Error(data.error || 'No se pudo completar la solicitud.');
+      return data;
+    }
+
+    function closeSuggestions() {
+      window.clearTimeout(suggestionDelay);
+      suggestionDelay = undefined;
+      suggestionRequest?.abort();
+      suggestionRequest = undefined;
+      suggestionChoices = [];
+      activeSuggestion = -1;
+      suggestions.hidden = true;
+      suggestions.replaceChildren();
+      query.setAttribute('aria-expanded', 'false');
+      query.removeAttribute('aria-activedescendant');
+    }
+
+    function activateSuggestion(index) {
+      suggestions.children[activeSuggestion]?.setAttribute('aria-selected', 'false');
+      activeSuggestion = index;
+      const option = suggestions.children[index];
+      option.setAttribute('aria-selected', 'true');
+      query.setAttribute('aria-activedescendant', option.id);
+      option.scrollIntoView({block: 'nearest', behavior: 'instant'});
+    }
+
+    function suggestionRow(suggestion, index) {
+      const row = el('li', 'suggestion');
+      row.id = `search-suggestion-${index}`;
+      row.dataset.kind = suggestion.tipo;
+      row.dataset.index = String(index);
+      row.setAttribute('role', 'option');
+      row.setAttribute('aria-selected', 'false');
+      const image = coverUrl(suggestion.imagen_url);
+      let visual;
+      if (image && suggestion.id) {
+        visual = cover(suggestion);
+      } else if (image) {
+        visual = el('img', 'cover');
+        visual.alt = '';
+        visual.src = image;
+        visual.decoding = 'async';
+      } else {
+        visual = el('span', 'suggestion-icon', suggestion.tipo === 'busqueda' ? '' : '♪');
+        visual.classList.toggle('search-icon', suggestion.tipo === 'busqueda');
+        visual.setAttribute('aria-hidden', 'true');
+      }
+      const label = el('span');
+      label.append(el('span', 'suggestion-title', suggestion.texto));
+      if (suggestion.tipo === 'artista') {
+        label.append(el('span', 'suggestion-detail', 'Artista'));
+      } else if (suggestion.tipo === 'cancion') {
+        const description = suggestion.artista ? `Canción · ${suggestion.artista}` : suggestion.detalle || 'Canción';
+        label.append(el('span', 'suggestion-detail', description));
+      }
+      const score = similarityLabel(suggestion.similitud);
+      if (score) label.append(el('span', 'suggestion-detail', score));
+      row.append(visual, label);
+      return row;
+    }
+
+    async function openSuggestions(text, direction) {
+      suggestionDelay = undefined;
+      const request = new AbortController();
+      suggestionRequest = request;
+      try {
+        const params = new URLSearchParams({q: text});
+        const response = await jsonResponse(`/api/sugerencias?${params}`, {signal: request.signal});
+        if (request.signal.aborted || query.value.trim() !== text || document.activeElement !== query) return;
+        if (!Array.isArray(response.sugerencias) || !response.sugerencias.length) return;
+        suggestionChoices = response.sugerencias;
+        suggestions.replaceChildren(...suggestionChoices.map(suggestionRow));
+        suggestions.hidden = false;
+        suggestions.scrollTop = 0;
+        query.setAttribute('aria-expanded', 'true');
+        if (direction) activateSuggestion(direction > 0 ? 0 : suggestionChoices.length - 1);
+      } catch (error) {
+        if (!request.signal.aborted) closeSuggestions();
+      } finally {
+        if (suggestionRequest === request) suggestionRequest = undefined;
+      }
+    }
+
+    function scheduleSuggestions(direction = 0) {
+      closeSuggestions();
+      const text = query.value.trim();
+      if (text.length < 2) return;
+      suggestionDelay = window.setTimeout(() => openSuggestions(text, direction), direction ? 0 : 160);
+    }
+
+    function chooseSuggestion(index) {
+      const suggestion = suggestionChoices[index];
+      query.value = suggestion.consulta;
+      find(suggestion.consulta, suggestion.tipo === 'cancion' ? suggestion.id : undefined);
+    }
+
+    function play(track) {
+      activeTrack = track;
+      player.dataset.track = track.id;
+      player.classList.add('has-track');
+      playerEmpty.hidden = true;
+      playerBody.replaceChildren();
+      const identity = el('div', 'player-identity');
+      const names = el('div');
+      names.append(el('h3', 'player-title', track.titulo), el('p', '', track.artista));
+      identity.append(cover(track, true), names);
+      playerBody.append(identity);
+      const url = httpsUrl(track.url_reproducir);
+      const jamendo = track.tipo_reproduccion === 'embed' && url?.origin === 'https://widgets.jamendo.com' && /^\/v3\/track\/\d+\/?$/.test(url.pathname);
+      const appleTrack = track.tipo_reproduccion === 'apple';
+      const applePath = /^\/[a-z]{2}\/(album|song)\/(?:[^/]+\/)?(\d+)\/?$/;
+      const apple = appleTrack && url?.origin === 'https://embed.music.apple.com' && applePath.test(url.pathname);
+      const credit = appleTrack ? 'Apple Music' : jamendo || httpsUrl(track.url_cancion)?.hostname.endsWith('.jamendo.com') ? 'Jamendo' : 'Free Music Archive';
+      if (jamendo || apple) {
+        const iframe = document.createElement('iframe');
+        iframe.title = `Reproductor de ${credit} para ${track.titulo}`;
+        iframe.allow = apple ? 'autoplay; encrypted-media; clipboard-write' : 'autoplay';
+        if (apple) iframe.classList.add('apple-embed');
+        iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+        iframe.src = url.href;
+        playerBody.append(iframe);
+        if (jamendo) playerBody.append(el('p', '', 'Pulsa ▶ en el reproductor para iniciar el audio.'));
+      } else if (track.tipo_reproduccion === 'audio' && url) {
+        const audio = document.createElement('audio');
+        const audioStatus = el('p');
+        audio.controls = true;
+        audio.preload = 'none';
+        audio.setAttribute('aria-label', `Escuchar ${track.titulo}`);
+        audio.addEventListener('error', () => {
+          audioStatus.textContent = 'La fuente no respondió. Puedes abrir la ficha original.';
+          audioStatus.classList.add('error');
+        });
+        audio.src = url.href;
+        playerBody.append(audio, audioStatus);
+        audio.play().catch(() => {});
+      } else {
+        playerBody.append(el('p', 'error', 'Esta pista no tiene audio disponible en el reproductor.'));
+      }
+      const sources = el('p', 'song-links');
+      if (!appleTrack) {
+        const source = link(track.url_cancion, `Abrir en ${credit}`);
+        const license = link(track.licencia_audio, 'Licencia de audio');
+        if (source) sources.append(source);
+        if (license) sources.append(license);
+      }
+      const lyric = lyricAction(track);
+      const lyricStatus = track.tipo_letra === 'instrumental' ? 'Esta pista es instrumental.' : 'Letra no disponible en el catálogo.';
+      sources.append(lyric ?? el('span', 'meta', lyricStatus));
+      playerBody.append(sources);
+      loadRecommendations(track);
+      const position = player.getBoundingClientRect();
+      if (position.top < 0 || position.bottom > window.innerHeight) {
+        const narrow = window.matchMedia('(max-width: 885px)').matches;
+        player.scrollIntoView({block: narrow ? 'start' : 'nearest'});
+      }
+      playerTitle.focus({preventScroll: true});
+    }
+
+    function playButton(track) {
+      const button = el('button', 'listen', 'Escuchar');
+      button.type = 'button';
+      button.setAttribute('aria-label', `Escuchar ${track.titulo}, de ${track.artista}`);
+      button.addEventListener('click', () => play(track));
+      return button;
+    }
+
+    function hasTrackText(track) {
+      if (typeof track.fragmento === 'string' && track.fragmento.trim()) return true;
+      const kind = track.tipo_letra ?? '';
+      if (/sin texto|sin letra|requiere licencia|pendiente|solo enlace/i.test(kind)) return false;
+      return /transcri|revisad|revisi[oó]n humana|texto (autorizado|importado)|fragmento autorizado|dominio p[uú]blico|letra cedida/i.test(kind);
+    }
+
+    function lyricAction(track) {
+      if (!hasTrackText(track)) return null;
+      const button = el('button', 'lyric', 'Letra');
+      button.type = 'button';
+      button.setAttribute('aria-label', `Ver letra de ${track.titulo}, de ${track.artista}`);
+      button.setAttribute('aria-haspopup', 'dialog');
+      button.addEventListener('click', () => showLyrics(track, button));
+      return button;
+    }
+
+    function trackActions(track) {
+      const actions = el('div', 'track-actions');
+      const lyric = lyricAction(track);
+      actions.append(playButton(track));
+      if (lyric) actions.append(lyric);
+      return actions;
+    }
+
+    function similarTracks(tracks, track, exclusions) {
+      const seen = new Set([...exclusions, String(track.id)]);
+      const similar = [];
+      for (const related of tracks) {
+        const id = String(related.id);
+        if (!related.id || seen.has(id)) continue;
+        seen.add(id);
+        similar.push(related);
+        if (similar.length === 3) break;
+      }
+      return similar;
+    }
+
+    function renderRecommendations(tracks, track, exclusions) {
+      const list = document.createDocumentFragment();
+      for (const related of similarTracks(tracks, track, exclusions)) {
+        const row = el('li');
+        const label = el('div');
+        label.append(el('strong', '', related.titulo), el('p', 'meta', related.artista));
+        const score = similarityLabel(related.similitud);
+        if (score) label.append(el('p', 'meta', score));
+        row.append(cover(related), label, trackActions(related));
+        list.append(row);
+      }
+      const count = list.childElementCount;
+      recommendationList.replaceChildren(list);
+      return count;
+    }
+
+    async function loadRecommendations(track) {
+      currentRecommendations?.abort();
+      const request = new AbortController();
+      currentRecommendations = request;
+      const exclusions = topTenIds.slice();
+      const method = resultMethod;
+      recommendationPanel.hidden = false;
+      recommendationStatus.classList.remove('error');
+      recommendationStatus.textContent = 'Buscando las canciones más similares…';
+      recommendationList.replaceChildren();
+      recommendationList.setAttribute('aria-busy', 'true');
+      try {
+        const params = new URLSearchParams({id: track.id, excluir: exclusions.join(',')});
+        if (method === 'llm') params.set('metodo', method);
+        const data = await jsonResponse(`/api/recomendaciones?${params}`, {signal: request.signal});
+        if (request.signal.aborted) return;
+        const count = renderRecommendations(data.canciones ?? [], track, exclusions);
+        recommendationStatus.textContent = count ? '' : 'No hay canciones similares disponibles para esta pista.';
+      } catch (error) {
+        if (request.signal.aborted) return;
+        if (method === 'coseno' && renderRecommendations(track.recomendaciones ?? [], track, exclusions)) {
+          recommendationStatus.textContent = '';
+        } else {
+          recommendationStatus.classList.add('error');
+          recommendationStatus.textContent = 'No se pudieron cargar las recomendaciones. Vuelve a elegir la canción para intentar otra vez.';
+        }
+      } finally {
+        if (currentRecommendations === request) recommendationList.removeAttribute('aria-busy');
+      }
+    }
+
+    async function showLyrics(track, origin) {
+      currentLyrics?.abort();
+      const request = new AbortController();
+      currentLyrics = request;
+      lyricOrigin = origin;
+      lyricsCover.replaceChildren(cover(track, true));
+      lyricsTitle.textContent = track.titulo;
+      lyricsArtist.textContent = track.artista;
+      lyricsStatus.textContent = 'Cargando la letra…';
+      lyricsStatus.classList.remove('error');
+      lyricsText.textContent = '';
+      lyricsNote.hidden = true;
+      lyricsSource.hidden = true;
+      lyricsSource.replaceChildren();
+      if (!lyricsDialog.open) lyricsDialog.showModal();
+      document.querySelector('#close-lyrics').focus();
+      lyricsDialog.scrollTop = 0;
+      try {
+        const params = new URLSearchParams({id: track.id});
+        const data = await jsonResponse(`/api/cancion?${params}`, {signal: request.signal});
+        if (request.signal.aborted) return;
+        const song = data.cancion ?? data;
+        const lyric = typeof song.letra === 'string' ? song.letra : '';
+        const kind = song.tipo_letra ?? track.tipo_letra ?? '';
+        if (!lyric.trim()) {
+          lyricsStatus.textContent = kind === 'instrumental'
+            ? 'Esta pista es instrumental.'
+            : 'La letra completa aún no está en el catálogo de UPSpotify.';
+          return;
+        }
+        if (/transcri|autom|whisper|muljam/i.test(kind)) {
+          lyricsNote.textContent = 'Transcripción automática. Puede contener errores.';
+          lyricsNote.hidden = false;
+        }
+        const credit = song.fuente_letra || track.fuente_letra || '';
+        if (credit) lyricsSource.append(el('span', '', `Fuente de la letra · ${httpsUrl(credit)?.hostname || credit}`));
+        if (song.licencia_letra) lyricsSource.append(el('span', '', `Licencia · ${song.licencia_letra}`));
+        lyricsSource.hidden = !lyricsSource.hasChildNodes();
+        lyricsText.textContent = lyric;
+        if (kind === 'fragmento autorizado') {
+          lyricsStatus.textContent = 'Fragmento guardado en el catálogo';
+        } else {
+          lyricsStatus.textContent = kind === 'texto importado' ? 'Texto del CSV del proyecto' : '';
+        }
+      } catch (error) {
+        if (request.signal.aborted) return;
+        lyricsStatus.textContent = error.message;
+        lyricsStatus.classList.add('error');
+      }
+    }
+
+    lyricsDialog.addEventListener('close', () => {
+      currentLyrics?.abort();
+      if (lyricOrigin?.isConnected) lyricOrigin.focus({preventScroll: true});
+    });
+
+    function inlineSimilar(track) {
+      const relatedTracks = similarTracks(track.recomendaciones ?? [], track, topTenIds);
+      if (!relatedTracks.length) return null;
+      const group = el('div', 'track-similar');
+      const list = el('ul', 'similar-list');
+      list.setAttribute('aria-label', `Canciones más similares a ${track.titulo}, de ${track.artista}`);
+      for (const related of relatedTracks) {
+        const row = el('li');
+        row.dataset.track = related.id;
+        const button = playButton(related);
+        button.classList.add('similar-play');
+        const label = el('span', 'similar-label');
+        label.append(el('strong', '', related.titulo), el('span', 'meta', related.artista));
+        const score = similarityLabel(related.similitud);
+        if (score) {
+          label.append(el('span', 'meta', score));
+          button.setAttribute('aria-description', score);
+        }
+        const icon = el('span', 'similar-icon');
+        icon.setAttribute('aria-hidden', 'true');
+        button.replaceChildren(cover(related), label, icon);
+        row.append(button);
+        list.append(row);
+      }
+      group.append(el('p', 'similar-heading', 'Canciones más similares'), list);
+      return group;
+    }
+
+    function trackRow(track, index, mode) {
+      const ranked = index !== undefined;
+      const row = el(ranked ? 'li' : 'article', 'track');
+      row.dataset.track = track.id;
+      const related = mode === 'search' && index === 0 ? inlineSimilar(track) : null;
+      const main = related ? el('div', 'track-main') : row;
+      if (related) {
+        row.classList.add('track-with-similar');
+        row.append(main, related);
+      }
+      if (ranked) {
+        const rank = el('span', 'rank', String(index + 1).padStart(2, '0'));
+        rank.setAttribute('aria-hidden', 'true');
+        main.append(rank);
+      }
+      const detail = el('div', 'track-detail');
+      const meta = el('p', 'meta', track.artista);
+      if (track.genero) meta.append(el('span', 'tag', track.genero));
+      detail.append(el('h3', '', track.titulo), meta);
+      if (track.fragmento) detail.append(el('blockquote', '', track.fragmento));
+      const score = similarityLabel(track.similitud);
+      if (score) detail.append(el('p', 'meta', score));
+      main.append(cover(track, !ranked, mode === 'home'), detail, trackActions(track));
+      return row;
+    }
+
+    function renderTracks(tracks, mode) {
+      const list = document.createDocumentFragment();
+      tracks.forEach((track, index) => list.append(trackRow(track, index, mode)));
+      results.replaceChildren(list);
+    }
+
+    async function loadTracks(endpoint, mode, gotoResults = false) {
+      currentRequest?.abort();
+      const request = new AbortController();
+      currentRequest = request;
+      results.dataset.mode = mode;
+      homeLink.setAttribute('aria-current', mode === 'catalog' ? 'false' : 'page');
+      catalogLink.setAttribute('aria-current', mode === 'catalog' ? 'page' : 'false');
+      resultsTitle.textContent = mode === 'search' ? 'Resultados' : mode === 'catalog' ? 'Catálogo' : 'Descubre música';
+      resultStatus.classList.remove('error');
+      resultStatus.textContent = mode === 'search' ? 'Buscando…' : 'Cargando el catálogo…';
+      counter.textContent = '';
+      pagination.hidden = true;
+      featured.hidden = true;
+      featuredTrack.replaceChildren();
+      results.replaceChildren();
+      results.setAttribute('aria-busy', 'true');
+      try {
+        const response = await jsonResponse(endpoint, {signal: request.signal});
+        if (request.signal.aborted) return;
+        if (mode === 'home') {
+          searchMethods.hidden = response.busqueda_llm !== true;
+          if (response.con_letra > 0 || response.con_fragmento > 0) {
+            searchGuide.textContent = 'Busca por canción, artista, género o un fragmento de la letra.';
+          }
+        }
+        const tracks = response.canciones ?? [];
+        const exact = mode === 'search' ? response.destacado : null;
+        const exclusions = mode === 'catalog' ? [] : tracks.slice(0, 10).map(track => String(track.id));
+        const method = response.metodo === 'llm' ? 'llm' : 'coseno';
+        const changedRank = exclusions.join(',') !== topTenIds.join(',') || method !== resultMethod;
+        topTenIds = exclusions;
+        resultMethod = method;
+        if (changedRank && activeTrack) loadRecommendations(activeTrack);
+        renderTracks(tracks, mode);
+        if (exact) {
+          featuredTrack.append(trackRow(exact));
+          featured.hidden = false;
+        }
+        if (mode === 'catalog') {
+          catalogPage = response.pagina;
+          counter.textContent = `${number.format(response.total)} canciones · Página ${number.format(catalogPage)} de ${number.format(response.paginas)}`;
+          pageNumber.max = response.paginas;
+          pageNumber.value = catalogPage;
+          previousPage.disabled = catalogPage <= 1;
+          nextPage.disabled = catalogPage >= response.paginas;
+          pagination.hidden = response.paginas <= 1;
+        } else if (mode === 'search') {
+          if (response.aproximada === true && tracks.length) resultsTitle.textContent = 'Coincidencias aproximadas';
+          if (method === 'llm') resultsTitle.textContent = 'Resultados con Qwen';
+          counter.textContent = `${number.format(tracks.length)} ${tracks.length === 1 ? 'resultado' : 'resultados'}`;
+        } else {
+          counter.textContent = `${number.format(response.total ?? tracks.length)} en el catálogo`;
+        }
+        resultStatus.textContent = tracks.length ? '' : exact ? 'No encontramos otros resultados para esta búsqueda.' : mode === 'search' ? 'No encontramos canciones. Prueba otro título, artista o género.' : 'No hay canciones en esta página.';
+        if (gotoResults) {
+          const destination = exact ? document.querySelector('#featured-title') : resultsTitle;
+          destination.scrollIntoView({block: 'start'});
+          destination.focus({preventScroll: true});
+        }
+      } catch (error) {
+        if (request.signal.aborted) return;
+        resultStatus.classList.add('error');
+        resultStatus.textContent = `${error.message} Intenta cargar la página otra vez.`;
+      } finally {
+        if (currentRequest === request) results.removeAttribute('aria-busy');
+      }
+    }
+
+    function find(text, trackId) {
+      closeSuggestions();
+      const params = new URLSearchParams({q: text});
+      if (trackId) params.set('id', trackId);
+      if (!searchMethods.hidden && llmMode.checked) params.set('metodo', 'llm');
+      const endpoint = text ? `/api/buscar?${params}` : '/api/inicio';
+      return loadTracks(endpoint, text ? 'search' : 'home', Boolean(text));
+    }
+
+    function browse(page, gotoResults = true) {
+      loadTracks(`/api/catalogo?${new URLSearchParams({pagina: page})}`, 'catalog', gotoResults);
+    }
+
+    searchMethods.addEventListener('change', () => {
+      const text = query.value.trim();
+      if (text) find(text);
+    });
+
+    homeLink.addEventListener('click', event => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      query.value = '';
+      find('');
+      window.scrollTo(0, 0);
+    });
+    catalogLink.addEventListener('click', event => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      browse(1);
+    });
+    previousPage.addEventListener('click', () => browse(catalogPage - 1));
+    nextPage.addEventListener('click', () => browse(catalogPage + 1));
+    document.querySelector('#jump-page').addEventListener('submit', event => {
+      event.preventDefault();
+      browse(pageNumber.valueAsNumber);
+    });
+
+    search.addEventListener('submit', event => {
+      event.preventDefault();
+      find(query.value.trim());
+    });
+    query.addEventListener('input', event => {
+      if (!event.isComposing) scheduleSuggestions();
+      else closeSuggestions();
+    });
+    query.addEventListener('compositionend', () => scheduleSuggestions());
+    query.addEventListener('focus', () => scheduleSuggestions());
+    query.addEventListener('blur', closeSuggestions);
+    query.addEventListener('keydown', event => {
+      if (event.isComposing) return;
+      const {key} = event;
+      if (key === 'Escape' && (!suggestions.hidden || suggestionDelay || suggestionRequest)) {
+        event.preventDefault();
+        closeSuggestions();
+      } else if (key === 'Enter' && activeSuggestion >= 0) {
+        event.preventDefault();
+        chooseSuggestion(activeSuggestion);
+      } else if ((key === 'ArrowDown' || key === 'ArrowUp') && query.value.trim().length >= 2) {
+        event.preventDefault();
+        const direction = key === 'ArrowDown' ? 1 : -1;
+        const length = suggestionChoices.length;
+        if (!length) {
+          scheduleSuggestions(direction);
+          return;
+        }
+        const first = direction > 0 ? 0 : length - 1;
+        activateSuggestion(activeSuggestion < 0 ? first : (activeSuggestion + direction + length) % length);
+      }
+    });
+    suggestions.addEventListener('mousedown', event => {
+      if (event.target.closest('.suggestion')) event.preventDefault();
+    });
+    suggestions.addEventListener('click', event => {
+      const option = event.target.closest('.suggestion');
+      if (option) chooseSuggestion(Number(option.dataset.index));
+    });
+    document.querySelector('#examples').addEventListener('click', event => {
+      const text = event.target.closest('button')?.dataset.query;
+      if (!text) return;
+      query.value = text;
+      find(text);
+    });
+
+    function alternativeName(value) {
+      if (typeof value === 'string') return value;
+      return value?.genero || value?.nombre || value?.etiqueta || '';
+    }
+
+    voiceForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const file = document.querySelector('#voice-file').files[0];
+      if (!file) return;
+      const submit = voiceForm.querySelector('button');
+      submit.disabled = true;
+      voiceOutput.replaceChildren(el('p', 'status', 'Transcribiendo el fragmento…'));
+      try {
+        const params = new URLSearchParams({idioma: document.querySelector('#voice-language').value});
+        const data = await jsonResponse(`/api/voz?${params}`, {method: 'POST', body: file});
+        query.value = data.consulta;
+        voiceOutput.replaceChildren(el('strong', '', 'Texto detectado'), el('p', '', data.transcripcion));
+        await find(data.consulta);
+      } catch (error) {
+        voiceOutput.replaceChildren(el('p', 'error', error.message));
+      } finally {
+        submit.disabled = false;
+      }
+    });
+
+    genreForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const file = document.querySelector('#audio-file').files[0];
+      if (!file) return;
+      const submit = genreForm.querySelector('button');
+      submit.disabled = true;
+      genreOutput.replaceChildren(el('p', 'status', 'Analizando el audio…'));
+      try {
+        const data = await jsonResponse('/api/genero', {method: 'POST', headers: {'Content-Type': file.type || 'application/octet-stream'}, body: file});
+        const probabilities = data.probabilidades_genero ?? {};
+        const withProbability = genre => {
+          const probability = probabilities[genre];
+          return Number.isFinite(probability) && probability >= 0 && probability <= 1
+            ? `${genre} · ${percentage.format(probability)}` : genre;
+        };
+        genreOutput.replaceChildren(el('p', '', 'Género estimado'),
+          el('p', 'prediction', withProbability(alternativeName(data.genero_predicho))));
+        const value = data.otros_generos_probables ?? [];
+        const alternatives = (Array.isArray(value) ? value.map(alternativeName) : Object.keys(value)).filter(Boolean);
+        if (alternatives.length) {
+          const items = el('ul', 'alternatives');
+          for (const genre of alternatives) items.append(el('li', '', withProbability(genre)));
+          genreOutput.append(el('p', 'meta', 'Otros géneros posibles'), items);
+        }
+      } catch (error) {
+        genreOutput.replaceChildren(el('p', 'error', error.message));
+      } finally {
+        submit.disabled = false;
+      }
+    });
+
+    if (location.hash === '#catalogo') browse(1, false);
+    else find('');
+  </script>
+</body>
+</html>
