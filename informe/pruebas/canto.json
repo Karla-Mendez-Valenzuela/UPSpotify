@@ -1,0 +1,65 @@
+{
+  "obra": "La Traviata, Brindisi (Verdi)",
+  "interpretacion": "MIT Symphony Orchestra",
+  "fuente": "https://freemusicarchive.org/music/MIT_Symphony_Orchestra/An_Opera_Evening/La_Traviata_Brindisi_Verdi/",
+  "idioma": "it",
+  "regla": "Título recuperado contiene «Brindisi» o «Libiamo». La evaluación es por obra, no por grabación.",
+  "casos": [
+    {
+      "entrada": "recorte",
+      "duracion_s": 24.0,
+      "sha256": "c751924f4ae62f285091842ea3ed8c9253f4649d0bf0f2d7d5f6bd42d9a8c331",
+      "tiempo_subida_y_voz_s": 9.47,
+      "palabras_reconocidas": 20,
+      "resultados": {
+        "coseno": {
+          "resultados": 10,
+          "obra_en_top_10": [
+            {
+              "posicion": 4,
+              "titulo": "La Traviata: \"Brindisi, libiamo ne'lieti calici\"",
+              "artista": "Plácido Domingo"
+            },
+            {
+              "posicion": 5,
+              "titulo": "La Traviata: \"Libiamo, ne lieti calici\"",
+              "artista": "Plácido Domingo"
+            }
+          ]
+        },
+        "llm": {
+          "resultados": 10,
+          "obra_en_top_10": []
+        }
+      }
+    },
+    {
+      "entrada": "obra completa",
+      "duracion_s": 221.23,
+      "sha256": "adcdcd48907447e69c735ba6312da29d664c0904afe94db4730dfadfc81859d9",
+      "tiempo_subida_y_voz_s": 12.17,
+      "palabras_reconocidas": 51,
+      "resultados": {
+        "coseno": {
+          "resultados": 10,
+          "obra_en_top_10": [
+            {
+              "posicion": 2,
+              "titulo": "La Traviata: \"Brindisi, libiamo ne'lieti calici\"",
+              "artista": "Plácido Domingo"
+            },
+            {
+              "posicion": 3,
+              "titulo": "La Traviata: \"Libiamo, ne lieti calici\"",
+              "artista": "Plácido Domingo"
+            }
+          ]
+        },
+        "llm": {
+          "resultados": 10,
+          "obra_en_top_10": []
+        }
+      }
+    }
+  ]
+}

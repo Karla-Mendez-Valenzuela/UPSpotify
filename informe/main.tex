@@ -17,6 +17,7 @@
 \newcommand{\capturaprueba}[1]{\includegraphics[width=\linewidth]{#1}}
 
 \begin{document}
+\renewcommand{\keywordname}{\textbf{Palabras clave}}
 \title{UPSpotify: búsqueda y recomendación de canciones con TF-IDF y Qwen}
 \titlerunning{UPSpotify: búsqueda y recomendación de canciones}
 \author{Karla Marcela Mendez Valenzuela}
@@ -34,6 +35,8 @@ UPSpotify es un buscador web que permite encontrar canciones a partir del títul
 \section{Introducción}
 
 A veces recuerdo quién canta una canción, una parte de la letra o cómo suena un pasaje, pero me falta el título. UPSpotify parte de ese problema. La consulta puede combinar datos de la ficha, como \emph{Enter Sandman Metallica}, o puede ser una frase que se escucha en la canción. Después de encontrar una pista, la página permite explorar otras parecidas y reproducir la elegida en un reproductor integrado.
+
+En recuperación musical, Knees y Schedl describen métodos que aprovechan la señal de audio, el contexto de la canción y los datos de escucha \cite{knees2016music}. UPSpotify usa el contexto que aportan las fichas y las letras disponibles. Si la entrada es un audio, las palabras reconocidas se convierten en una consulta sobre ese mismo catálogo.
 
 En recuperación de información se suelen representar la consulta y los documentos como vectores. TF-IDF da más peso a los términos informativos y el coseno hace posible ordenar documentos por la cercanía a la consulta \cite{manning2008,salton1988}. Los embeddings de Qwen ofrecen otra representación que tiene en cuenta el contexto del texto \cite{zhang2025qwen}. El reconocimiento automático del habla agrega una forma de obtener la consulta a partir de audio. Para esa parte usé Whisper \cite{radford2023whisper}.
 
@@ -199,7 +202,9 @@ La consulta de voz aplica ajustes para mejorar el resultado cuando se dicta un t
 
 \subsection{Implementación y reproducción de la prueba}
 
-La aplicación usa Python 3.12 y el servidor HTTP de la biblioteca estándar, con una interfaz en HTML, CSS y JavaScript. NumPy y scikit-learn intervienen en la búsqueda vectorial. Ollama sirve Qwen y \texttt{faster-whisper} ejecuta el reconocimiento en el servidor. La instalación usada para los experimentos corre en Ubuntu de 64 bits con inferencia por CPU. Las solicitudes de prueba se hicieron desde un equipo Windows a través de HTTPS en la red local. La aplicación se publicó por HTTPS. Una comprobación externa del 22 de noviembre de 2026 obtuvo HTTP 200 desde Guayaquil y Buffalo. El enlace usado en la demostración fue \url{https://181.198.85.66/}.
+La aplicación usa el servidor HTTP de la biblioteca estándar de Python y una interfaz en HTML, CSS y JavaScript. NumPy y scikit-learn intervienen en la búsqueda vectorial. Ollama sirve Qwen y \texttt{faster-whisper} ejecuta el reconocimiento en el servidor.
+
+El servidor de pruebas es una máquina virtual KVM con cuatro CPU virtuales x86-64 y 7,25 GiB de RAM reconocidos por el sistema. Ejecuta Ubuntu 26.04 LTS y Python 3.12.16. La inferencia se hizo en CPU. Se enviaron las solicitudes desde un equipo Windows a través de HTTPS en la red local. Una comprobación externa del 22 de noviembre de 2026 obtuvo HTTP 200 desde Guayaquil y Buffalo. El enlace usado en la demostración fue \url{https://181.198.85.66/}.
 
 El siguiente bloque muestra cómo preparar los dos modelos y repetir la comprobación del buscador. Se ejecuta desde \texttt{UPSpotify/ampliado}. Ollama debe estar activo. Antes de los dos últimos comandos, se inicia la aplicación con \texttt{python servidor.py} en otra terminal.
 
@@ -244,7 +249,7 @@ El Cuadro~\ref{tab:tiempos} y la Fig.~\ref{fig:ejecucion} muestran que ambas rep
 
 \subsection{Búsqueda por voz y por letra}
 
-Para comprobar el flujo de voz, preparé un WAV sintético de 104,05 segundos en el que se menciona \emph{The Unforgiven} y su intérprete después del segundo 100. La subida y el reconocimiento tardaron 8,65 segundos en la red local. La canción apareció en primera posición con TF-IDF y con Qwen. En otra comprobación, Whisper reconoció el título como \emph{The Unforhiven} y la corrección de la consulta permitió recuperar la misma pista. Estos casos prueban el recorrido de subida, reconocimiento y búsqueda. Para estimar la exactitud con voces cantadas o en otros idiomas hacen falta más archivos de prueba.
+Para comprobar el flujo de voz, preparé un WAV sintético de 104,05 segundos en el que se menciona \emph{The Unforgiven} y su intérprete después del segundo 100. La subida y el reconocimiento tardaron 8,65 segundos en la red local. La canción apareció en primera posición con TF-IDF y con Qwen. En otra comprobación, Whisper reconoció el título como \emph{The Unforhiven} y la corrección de la consulta permitió recuperar la misma pista.
 
 \begin{figure}[tb]
 \centering
@@ -254,6 +259,8 @@ Para comprobar el flujo de voz, preparé un WAV sintético de 104,05 segundos en
 \end{figure}
 
 También probé una frase de la letra de \emph{La Historia de Juan}. Al cambiar una palabra en la consulta de voz, el sistema encontró la pista de Juanes. Cuando distintas versiones comparten la misma letra, la frase puede corresponder a varias fichas. Incluir el intérprete ayuda a distinguirlas.
+
+Probé además un recorte cantado de 24 segundos y la \href{https://freemusicarchive.org/music/MIT_Symphony_Orchestra/An_Opera_Evening/La_Traviata_Brindisi_Verdi/}{grabación completa del brindis de \emph{La traviata}} de Verdi, interpretado por la MIT Symphony Orchestra. Para esta prueba conté como acierto recuperar la obra, dado que el catálogo contiene versiones de Plácido Domingo. Con TF-IDF, esas versiones quedaron cuarta y quinta con el recorte, y segunda y tercera con la grabación completa. Las diez fichas devueltas por Qwen correspondieron a otras piezas en ambos casos. El registro está en \path{informe/pruebas/canto.json}.
 
 \subsection{Clasificación de género como función adicional}
 
