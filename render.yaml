@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: upspotify
+    runtime: python
+    plan: free
+    branch: main
+    buildCommand: python -m pip install -r requirements.txt
+    startCommand: python -u UPSpotify/ampliado/servidor.py --host 0.0.0.0 --catalogo UPSpotify/catalogo_con_letras_scraping.csv
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.10"
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: MKL_NUM_THREADS
+        value: "1"

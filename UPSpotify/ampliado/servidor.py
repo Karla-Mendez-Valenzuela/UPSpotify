@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
 from itertools import chain, islice
 import json
+import os
 from pathlib import Path
 import re
 import ssl
@@ -583,7 +584,9 @@ class Solicitud(BaseHTTPRequestHandler):
         if target.path in ('/api/buscar', '/api/recomendaciones') and metodo not in METODOS_BUSQUEDA:
             self.enviar(400, {'error': 'Selecciona un método de búsqueda válido.'})
             return
-        if target.path == '/':
+        if target.path == '/healthz':
+            self.enviar(200, {'estado': 'ok'})
+        elif target.path == '/':
             self.enviar(200, (HERE / 'web' / 'index.html').read_bytes(), 'text/html; charset=utf-8')
         elif target.path == '/style.css':
             self.enviar(200, (HERE / 'web' / 'style.css').read_bytes(), 'text/css; charset=utf-8', cache='no-cache')
@@ -695,7 +698,7 @@ def main():
     parser.add_argument('--modelo', type=Path, default=advanced if advanced.is_file() else HERE / 'genero_transferencia.joblib')
     parser.add_argument('--portadas', type=Path, default=HERE / 'portadas.json')
     parser.add_argument('--host', default='127.0.0.1')
-    parser.add_argument('--puerto', type=int, default=8765)
+    parser.add_argument('--puerto', type=int, default=os.environ.get('PORT', 8765))
     parser.add_argument('--certificado', type=Path, help='Certificado TLS en formato PEM')
     parser.add_argument('--clave', type=Path, help='Clave privada TLS en formato PEM')
     args = parser.parse_args()

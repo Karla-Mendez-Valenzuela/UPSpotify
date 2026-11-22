@@ -14,6 +14,26 @@ python servidor.py
 
 Abre [UPSpotify en el navegador](http://127.0.0.1:8765). Prueba `Gasolina Daddy Yankee`, `solo rock` o `mujer amam`. El botón **Descargar CSV** entrega el catálogo que esté usando el servidor. El reproductor integrado usa Apple Music para las pistas del catálogo principal. En una dirección HTTP local, la reproducción puede quedar en modo adelanto.
 
+## Cómo publicar en Render
+
+UPSpotify usa `ThreadingHTTPServer`, de la biblioteca estándar de Python. El servidor carga el CSV, el modelo de género y los archivos HTML, CSS e imágenes de `UPSpotify/ampliado/web`. La web funciona sin base de datos. El SQLite que aparece en `transcribir_letras.py` guarda el progreso de esa herramienta local.
+
+1. Desde la raíz del proyecto, guarda los cambios que quieres publicar con `git add` y `git commit`. Luego ejecuta `git push origin main` para subirlos al [repositorio de UPSpotify](https://github.com/Karla-Mendez-Valenzuela/UPSpotify).
+2. En Render, abre **New → Blueprint** y conecta el repositorio de GitHub. Si GitHub pide acceso para la aplicación de Render, selecciona solo **UPSpotify**.
+3. Elige la rama `main` y el archivo `render.yaml`. Revisa que el servicio esté en el plan **Free** y pulsa **Deploy Blueprint**. Cuando el servicio esté activo, abre la URL HTTPS que aparece en su panel. [Guía de Blueprints de Render](https://render.com/docs/infrastructure-as-code#setup)
+
+El [Blueprint](render.yaml) instala las dependencias con `python -m pip install -r requirements.txt`. Arranca con este comando desde la raíz del repositorio.
+
+```sh
+python -u UPSpotify/ampliado/servidor.py --host 0.0.0.0 --catalogo UPSpotify/catalogo_con_letras_scraping.csv
+```
+
+Render fija el puerto mediante `PORT` y gestiona HTTPS. `/healthz` verifica que el servidor esté listo. El Blueprint fija Python en `3.12.10` y limita los hilos de cálculo con `OPENBLAS_NUM_THREADS`, `OMP_NUM_THREADS` y `MKL_NUM_THREADS`. El arranque web funciona sin contraseñas, claves privadas ni credenciales de base de datos. [Puertos y HTTPS en Render](https://render.com/docs/web-services)
+
+La versión de Render usa las mismas 20.079 fichas, con 17 letras completas y 34 fragmentos documentados. Incluye búsqueda TF-IDF, sugerencias, canciones similares, descarga de ese CSV, Apple Music y predicción de género por audio. Qwen necesita Ollama y el índice del CSV correspondiente. La transcripción necesita Whisper. Ambas opciones se pueden ejecutar en local con los comandos de este README.
+
+En el plan Free el servicio puede entrar en reposo tras 15 minutos sin tráfico. La primera visita puede tardar mientras vuelve a arrancar. Los cambios guardados directamente en el disco de Render se pierden al reiniciar, suspender o volver a desplegar el servicio. Para cambiar el catálogo, actualiza el CSV en GitHub. [Límites de Render Free](https://render.com/docs/free)
+
 ## Los dos catálogos de la entrega
 
 | Archivo | Contenido |

@@ -1,0 +1,1 @@
+-r UPSpotify/ampliado/requirements.txt
