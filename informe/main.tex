@@ -20,7 +20,7 @@
 \renewcommand{\keywordname}{\textbf{Palabras clave}}
 \title{UPSpotify: búsqueda y recomendación de canciones con TF-IDF y Qwen}
 \titlerunning{UPSpotify: búsqueda y recomendación de canciones}
-\author{Karla Marcela Mendez Valenzuela}
+\author{Karla Marcela Méndez Valenzuela}
 \authorrunning{K. M. Mendez Valenzuela}
 \institute{Universidad Politécnica Salesiana, Ecuador\\
 \email{kmendezv@est.ups.edu.ec}}
@@ -82,7 +82,7 @@ La portada de cada ficha proviene de \texttt{artworkUrl100}, uno de los campos d
   \draw[edge] (input) -- (ranking);
   \draw[edge] (ranking) -- (related);
 \end{tikzpicture}
-\caption{Flujo de preparación, búsqueda y recomendación de UPSpotify. Elaboración propia.}
+\caption{Flujo de preparación, búsqueda y recomendación de UPSpotify.}
 \label{fig:flujo}
 \end{figure}
 
@@ -210,7 +210,7 @@ La consulta de voz aplica ajustes para mejorar el resultado cuando se dicta un t
 
 \subsection{Máquina y publicación por HTTPS}
 
-UPSpotify se instaló en una máquina virtual KVM con Ubuntu 26.04 LTS. La verificación del 25 de noviembre de 2026 mostró cuatro CPU virtuales QEMU x86-64, 7,25 GiB de RAM reconocidos, 4 GiB de intercambio y un disco virtual de 100 GiB. La partición raíz ext4 tenía 81,5 GiB disponibles en el momento de la consulta. La búsqueda vectorial y Whisper se ejecutan en CPU.
+Para alojar UPSpotify, montamos una máquina virtual KVM con Ubuntu 26.04 LTS. La configuramos con cuatro CPU virtuales x86-64, 8 GB de RAM, 4 GiB de intercambio y un disco virtual de 100 GiB. La búsqueda vectorial y Whisper se ejecutan en CPU.
 
 En el entorno de Python 3.12.16 quedaron la interfaz HTML, CSS y JavaScript, el CSV, el clasificador y las dependencias de audio. Python construye el índice TF-IDF al arrancar y usa la matriz de canciones precalculada para Qwen. Ollama queda disponible para generar el embedding de cada consulta. Los servicios se administran con systemd.
 
@@ -222,8 +222,6 @@ En IONOS se configuró un registro A de \texttt{upspotify.com} a la IP pública 
 \caption{Registros DNS configurados en IONOS. La captura muestra el registro A del dominio principal y el alias CNAME.}
 \label{fig:dns}
 \end{figure}
-
-Caddy solicitó un certificado gratuito de Let's Encrypt para cada nombre con el desafío ACME \texttt{TLS-ALPN-01}, que comprueba el control del dominio por HTTPS. La renovación se gestiona desde Caddy. La dirección con \texttt{www} redirige al dominio principal con HTTP 308 y conserva la ruta solicitada. Las pruebas externas de publicación se realizaron por separado de las mediciones de búsqueda en la red local.
 
 \subsection{Clasificador de género a partir de audio}
 
