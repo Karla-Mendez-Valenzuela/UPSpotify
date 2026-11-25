@@ -2,7 +2,7 @@
 
 Karla Marcela Mendez Valenzuela, Universidad Politécnica Salesiana.
 
-El informe tiene nueve páginas y usa la plantilla Springer LNCS. Explica cómo reuní las 20.079 canciones, qué letras y fragmentos incorporé y cómo publiqué la aplicación en Ubuntu. El proyecto de Overleaf está preparado para compilar con pdfLaTeX. [Informe en PDF](UPSpotify-LNCS.pdf) · [Fuente principal en LaTeX](main.tex) · [Proyecto en Overleaf](https://es.overleaf.com/project/6b033269dfe4b41d9406870d)
+El informe usa la plantilla Springer LNCS. Explica cómo se reunieron las 20.079 canciones, cómo se incorporaron portadas y letras, cómo funcionan los buscadores y cómo se publicó la aplicación en Ubuntu con dominio propio. Incluye las métricas de los modelos de género sobre las mismas pistas de prueba. [Informe en PDF](UPSpotify-LNCS.pdf) · [Fuente principal en LaTeX](main.tex) · [Proyecto en Overleaf](https://es.overleaf.com/project/6b033269dfe4b41d9406870d)
 
 ## Datos y programas
 
@@ -13,6 +13,8 @@ El informe tiene nueve páginas y usa la plantilla Springer LNCS. Explica cómo 
 ## Pruebas en la interfaz
 
 Con TF-IDF busqué *Enter Sandman Metallica* y comprobé que la página mostrara el primer resultado y sus tres canciones similares. Luego subí un WAV, seleccioné inglés y elegí Qwen. La pantalla mostró el texto reconocido por Whisper y *The Unforgiven* quedó primero. [Captura de la búsqueda](figuras/web-busqueda.png) · [Captura del WAV cargado](figuras/web-audio.png)
+
+El sitio publicado también se probó con una pista de MTG-Jamendo etiquetada como Country. Las pruebas del dominio registran la máquina virtual, la resolución DNS y la validación externa de HTTPS. [Captura de la predicción](figuras/web-genero.png) · [Registros DNS en IONOS](figuras/dns-ionos.jpg) · [Pruebas del despliegue](pruebas/despliegue-dominio.json) · [Comparación de búsquedas](pruebas/comparacion-dominio.json)
 
 ## Cómo repetir las pruebas
 

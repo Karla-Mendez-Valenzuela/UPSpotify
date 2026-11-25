@@ -1,0 +1,109 @@
+{
+  "fecha_utc": "2026-11-25T17:02:51.833389+00:00",
+  "sitio": "https://upspotify.com/",
+  "red": "Windows en LAN; conexión dirigida al puerto local de Caddy con validación del nombre y certificado públicos",
+  "criterio": "Primer título y artista esperados en los diez; el caso de letra admite cualquier intérprete.",
+  "consultas": [
+    {
+      "tipo": "título y artista",
+      "consulta": "Enter Sandman Metallica",
+      "titulo_esperado": "Enter Sandman",
+      "artista_esperado": "Metallica",
+      "metodos": {
+        "coseno": {
+          "primera_posicion_esperada": 1,
+          "resultados": 10,
+          "primer_titulo": "Enter Sandman",
+          "primer_artista": "Metallica"
+        },
+        "llm": {
+          "primera_posicion_esperada": 1,
+          "resultados": 10,
+          "primer_titulo": "Enter Sandman",
+          "primer_artista": "Metallica"
+        }
+      }
+    },
+    {
+      "tipo": "título y artista",
+      "consulta": "Gasolina Daddy Yankee",
+      "titulo_esperado": "Gasolina",
+      "artista_esperado": "Daddy Yankee",
+      "metodos": {
+        "coseno": {
+          "primera_posicion_esperada": 1,
+          "resultados": 10,
+          "primer_titulo": "Gasolina",
+          "primer_artista": "Daddy Yankee"
+        },
+        "llm": {
+          "primera_posicion_esperada": 1,
+          "resultados": 10,
+          "primer_titulo": "Gasolina",
+          "primer_artista": "Daddy Yankee"
+        }
+      }
+    },
+    {
+      "tipo": "errores tipográficos",
+      "consulta": "mujer amam rata blnca",
+      "titulo_esperado": "Mujer Amante",
+      "artista_esperado": "Rata Blanca",
+      "metodos": {
+        "coseno": {
+          "primera_posicion_esperada": 1,
+          "resultados": 10,
+          "primer_titulo": "Mujer Amante",
+          "primer_artista": "Rata Blanca"
+        },
+        "llm": {
+          "primera_posicion_esperada": 1,
+          "resultados": 10,
+          "primer_titulo": "Mujer Amante",
+          "primer_artista": "Rata Blanca"
+        }
+      }
+    },
+    {
+      "tipo": "fragmento literal",
+      "consulta": "Libiamo ne lieti calici",
+      "titulo_esperado": "Libiamo",
+      "artista_esperado": null,
+      "metodos": {
+        "coseno": {
+          "primera_posicion_esperada": 1,
+          "resultados": 10,
+          "primer_titulo": "La Traviata: \"Libiamo, ne lieti calici\"",
+          "primer_artista": "Plácido Domingo"
+        },
+        "llm": {
+          "primera_posicion_esperada": 1,
+          "resultados": 10,
+          "primer_titulo": "La Traviata: \"Libiamo, ne lieti calici\"",
+          "primer_artista": "Plácido Domingo"
+        }
+      }
+    },
+    {
+      "tipo": "control negativo: canción ausente del catálogo",
+      "consulta": "Amazing grace how sweet the sound",
+      "titulo_esperado": "Amazing Grace",
+      "artista_esperado": null,
+      "metodos": {
+        "coseno": {
+          "primera_posicion_esperada": null,
+          "resultados": 10,
+          "primer_titulo": "The Sound of Silence",
+          "primer_artista": "Disturbed"
+        },
+        "llm": {
+          "primera_posicion_esperada": null,
+          "resultados": 10,
+          "primer_titulo": "American Sweet",
+          "primer_artista": "Jimmy Cliff"
+        }
+      },
+      "presente_en_catalogo": false
+    }
+  ]
+}

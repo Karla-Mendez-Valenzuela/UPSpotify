@@ -1,0 +1,62 @@
+{
+  "fecha": "2026-11-25",
+  "maquina": {
+    "sistema": "Ubuntu 26.04 LTS",
+    "virtualizacion": "KVM",
+    "arquitectura": "x86_64",
+    "modelo_cpu_virtual": "QEMU Virtual CPU version 2.5+",
+    "cpu_virtuales": 4,
+    "memoria_total_mib": 7423,
+    "intercambio_total_mib": 4095,
+    "disco_virtual_bytes": 107374182400,
+    "raiz_tipo": "ext4",
+    "raiz_disponible_bytes": 87482658816,
+    "verificacion_hardware": ["os-release", "systemd-detect-virt", "lscpu", "free", "lsblk", "df"]
+  },
+  "publicacion": {
+    "dominio": "upspotify.com",
+    "dns_a": "181.198.85.66",
+    "dns_cname": {"www.upspotify.com": "upspotify.com"},
+    "puerto_https_publico": 443,
+    "puerto_caddy_ubuntu": 9443,
+    "servidor_aplicacion": "127.0.0.1:8766",
+    "proxy": "Caddy 2.11.9",
+    "python": "3.12.16",
+    "emisor_certificado": "Let's Encrypt",
+    "desafio_acme": "TLS-ALPN-01"
+  },
+  "pruebas_externas": [
+    {
+      "ruta": "https://upspotify.com/",
+      "ciudades": ["Quito", "Buffalo"],
+      "http": 200,
+      "tls_validado": true,
+      "medicion": "https://api.globalping.io/v1/measurements/2zjljrWrg4fD6KrOc00021ZPB"
+    },
+    {
+      "ruta": "https://upspotify.com/healthz",
+      "ciudades": ["Cuenca", "Los Angeles"],
+      "http": 200,
+      "tls_validado": true,
+      "medicion": "https://api.globalping.io/v1/measurements/2LkCkGS5R736Jrogx00021ZPB"
+    },
+    {
+      "ruta": "https://www.upspotify.com/",
+      "ciudades": ["Cuenca", "Los Angeles"],
+      "http": 308,
+      "destino": "https://upspotify.com/",
+      "tls_validado": true,
+      "medicion": "https://api.globalping.io/v1/measurements/23LwxYmAOeMHri4xg00021ZPB"
+    }
+  ],
+  "captura_genero": {
+    "conjunto": "MTG-Jamendo",
+    "pista": "973494",
+    "titulo": "Don't Give Your Heart To A Rambler",
+    "artista": "Freeky Cleen & Dickey F",
+    "licencia_segun_metadatos": "CC BY-SA 3.0",
+    "etiqueta": "Country",
+    "estimaciones": {"Country": 0.2904, "Blues": 0.1865, "Folk": 0.1099},
+    "nota": "Las probabilidades están redondeadas tal como aparecen en la captura."
+  }
+}
