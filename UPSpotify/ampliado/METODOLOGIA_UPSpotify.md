@@ -1,6 +1,6 @@
 # Cómo funciona la búsqueda de UPSpotify
 
-Trabajé con un catálogo de **20.079 canciones**. De ese total, 12.260 tienen texto disponible. Incorporé 12.209 textos del CSV de trabajo, 17 letras completas con procedencia registrada y 34 fragmentos registrados. Cada método representa el catálogo y la consulta con vectores para calcular qué canciones aparecen primero.
+El catálogo reúne **20.079 canciones**. De ese total, 12.260 tienen texto disponible. Se incorporaron 12.209 textos del CSV de trabajo, 17 letras completas y 34 fragmentos. Cada método representa el catálogo y la consulta con vectores para ordenar los resultados.
 
 ## De la consulta a los resultados
 
@@ -23,9 +23,9 @@ flowchart LR
 
 ### TF-IDF y Qwen
 
-Con **TF-IDF** calculo el peso de las palabras y de sus pares. Para una frase de la letra uso un índice propio. Si encuentro el pasaje exacto, incorporo un rasgo con peso 2 y conservo los demás resultados con similitud positiva. Para sugerir canciones cuando hay un error de escritura también comparo grupos de caracteres.
+**TF-IDF** calcula el peso de las palabras y de sus pares. La búsqueda por frase consulta un índice de letras. Cuando se encuentra el pasaje exacto, el buscador incorpora un rasgo con peso 2 y conserva los demás resultados con similitud positiva. La comparación de grupos de caracteres permite sugerir canciones aunque la consulta tenga un error de escritura.
 
-Con **Qwen** represento los metadatos y la letra disponible con vectores normalizados de 512 dimensiones. Genero antes los vectores de las canciones y calculo el de la consulta al momento de buscar. En este modo también doy prioridad a las coincidencias literales de la letra.
+**Qwen** representa los metadatos y la letra disponible con vectores normalizados de 512 dimensiones. Los vectores del catálogo se generan de antemano. El vector de la consulta se calcula al momento de buscar. Este modo también da prioridad a las coincidencias literales de la letra.
 
 ### Pseudocódigo
 
@@ -44,4 +44,4 @@ Para cada canción del listado
     Tomar hasta tres canciones similares
 ```
 
-En TF-IDF uso los metadatos para calcular las recomendaciones. En Qwen uso los vectores del catálogo con las letras disponibles. Las tres similares de la primera canción aparecen junto al resultado. Al pulsar **Escuchar** en otra fila, aparecen debajo del reproductor las que corresponden a esa pista. [Captura de una búsqueda](../../informe/figuras/web-busqueda.png) · [Captura de la carga de audio](../../informe/figuras/web-audio.png)
+TF-IDF usa los metadatos para calcular las canciones similares. Qwen usa los vectores del catálogo con las letras disponibles. Las tres similares de la primera canción aparecen junto al resultado. Al pulsar **Escuchar** en otra fila, sus similares aparecen debajo del reproductor. [Captura de una búsqueda](../../informe/figuras/web-busqueda.png) · [Captura de la carga de audio](../../informe/figuras/web-audio.png)

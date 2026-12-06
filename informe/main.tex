@@ -3,6 +3,7 @@
 \usepackage[utf8]{inputenc}
 \usepackage[spanish,es-nodecimaldot]{babel}
 \usepackage{amsmath,booktabs,graphicx,listings,tabularx,tikz}
+\usepackage{etoolbox}
 \usepackage[hidelinks]{hyperref}
 \usetikzlibrary{arrows.meta,positioning,calc}
 \graphicspath{{figuras/}{./}}
@@ -16,14 +17,29 @@
 \renewcommand{\lstlistingname}{Código}
 \newcommand{\capturaprueba}[1]{\includegraphics[width=\linewidth]{#1}}
 
+\DeclareRobustCommand{\autorconcorreo}[2]{#1}
+\newcommand{\mostrarautorconcorreo}[2]{#1\\{\small\href{mailto:#2}{\email{#2}}}}
+\makeatletter
+% La portada muestra los correos. LNCS conserva la lista de autores y la cabecera.
+\patchcmd{\@maketitle}{\@author\vskip.35cm}{%
+  {\let\autorconcorreo\mostrarautorconcorreo
+   \def\and{\par\smallskip}\@author\par}\vskip.35cm}{}{%
+  \PackageError{upspotify}{No se pudo ajustar el bloque de autores de LNCS}{}}
+\makeatother
+
 \begin{document}
 \renewcommand{\keywordname}{\textbf{Palabras clave}}
+\renewcommand{\andname}{y}
+\renewcommand{\lastandname}{ y}
 \title{UPSpotify: búsqueda y recomendación de canciones con TF-IDF y Qwen}
 \titlerunning{UPSpotify: búsqueda y recomendación de canciones}
-\author{Karla Marcela Méndez Valenzuela}
-\authorrunning{K. M. Mendez Valenzuela}
-\institute{Universidad Politécnica Salesiana, Ecuador\\
-\email{kmendezv@est.ups.edu.ec}}
+\author{\autorconcorreo{Karla Marcela Méndez Valenzuela}{kmendezv@est.ups.edu.ec} \and
+\autorconcorreo{Carlos Alejandro Coronel Quilachamim}{ccoronelq@gmail.com} \and
+\autorconcorreo{Santiago David Brito Vega}{sbritov@est.ups.edu.ec} \and
+\autorconcorreo{Christian Isac Hidalgo Murillo}{hidalgocristian665@gmail.com} \and
+\autorconcorreo{Mario Alexander Salazar Serna}{mario-0709@hotmail.com}}
+\authorrunning{K. M. Méndez Valenzuela et al.}
+\institute{Universidad Politécnica Salesiana, Ecuador}
 \maketitle
 
 \begin{abstract}
@@ -238,7 +254,7 @@ La interfaz muestra la clase con mayor probabilidad y las dos siguientes. Estos 
 \section{Experimentos}
 \subsection{Comparación funcional de los buscadores}
 
-Se utilizaron las mismas tres consultas con los dos métodos. Las dos primeras combinan título y artista. La tercera comprueba el filtro de género escrito en la barra. Para cada combinación se hizo una solicitud de calentamiento y cinco mediciones. Se verificaron diez resultados distintos, tres recomendaciones por pista y la ausencia de los diez resultados dentro de las recomendaciones. En \emph{solo rock} también se comprobó el género devuelto. Se midieron 30 solicitudes.
+Se usaron los mismos tres textos escritos en la barra de búsqueda con ambos métodos. Los dos primeros combinan título y artista. El tercero, \emph{solo rock}, permite comprobar el filtro por género. Por cada texto y método se hizo una solicitud de calentamiento y luego se midieron cinco, para un total de 30 mediciones. En cada respuesta se comprobó que hubiera diez resultados distintos y tres recomendaciones por pista fuera de ese listado.
 
 \begin{table}[tb]
 \caption{Mediana de latencia de ida y vuelta por HTTPS en la red local, en ms. Cinco mediciones por consulta y método.}
@@ -255,7 +271,7 @@ solo rock & 28,7 & 750,9 \\
 \end{tabular}
 \end{table}
 
-Las 30 solicitudes cumplieron esas condiciones. El Cuadro~\ref{tab:tiempos} muestra que TF-IDF respondió en menos de 46 ms de mediana para las tres consultas. Qwen necesitó entre 750,9 y 897,6 ms. Los tiempos corresponden a toda la solicitud, desde el envío hasta la recepción de la respuesta. Para medir qué tan útiles son los primeros puestos se necesita una lista de canciones relevantes para cada consulta y una métrica como precisión en los primeros diez resultados \cite{manning2008}.
+Las 30 solicitudes cumplieron esas condiciones. La latencia es el tiempo desde que se envía la consulta hasta que se recibe la respuesta. Cada mediana del Cuadro~\ref{tab:tiempos} es el tercer valor al ordenar los cinco tiempos de menor a mayor. Como 1\,000 ms equivalen a un segundo, para \emph{Gasolina Daddy Yankee} los 40,6 ms de TF-IDF son 0,0406 segundos y los 897,6 ms de Qwen son 0,8976 segundos. En las tres consultas, las medianas de TF-IDF quedaron por debajo de 0,05 segundos y las de Qwen entre 0,75 y 0,90 segundos, aproximadamente. La relevancia del orden se evaluaría con canciones esperadas para cada consulta y una métrica como precisión en los primeros diez resultados \cite{manning2008}.
 
 En otra prueba se registró la posición de una canción esperada. TF-IDF y Qwen devolvieron primero \emph{Enter Sandman} y \emph{Gasolina} al consultar por título e intérprete. Los dos recuperaron primero \emph{Mujer Amante}, de Rata Blanca, al escribir \texttt{mujer amam rata blnca}. La consulta de letra \emph{Libiamo ne lieti calici} devolvió primero la versión de Plácido Domingo en los dos modos. El ensayo fue sobre cuatro consultas concretas.
 
@@ -294,7 +310,7 @@ Los cuatro modelos del Cuadro~\ref{tab:genero} se evaluaron con los mismos 231 a
   \bigl[y_i\in\mathcal{G}_k(\mathbf{x}_i)\bigr].
   \label{eq:acierto}
 \end{equation}
-El F1 macro promedia por igual el F1 de los 20 géneros. La comparación principal usa la etiqueta de referencia de cada pista.
+Top 1 cuenta las pistas cuyo género de referencia salió primero. Top 3 cuenta aquellas en las que salió entre las tres primeras opciones. Para cada género, F1 combina la proporción de predicciones correctas para ese género con la proporción de sus pistas que el modelo identificó. El F1 macro da el mismo peso a los 20 géneros al promediar sus F1.
 
 \begin{table}[tb]
 \caption{Predicción de género sobre las mismas 231 pistas. Valores en el orden de la clase principal y las tres primeras.}
@@ -322,10 +338,6 @@ La comparación más directa fue entre las dos variantes de Discogs-EffNet. Amba
 \end{figure}
 
 La Fig.~\ref{fig:genero} muestra una carga real de \emph{Don't Give Your Heart To A Rambler}, de Freeky Cleen \& Dickey F, pista 973494 del conjunto MTG-Jamendo. El modelo presentó Country (29,04\,\%) como primera opción, seguido de Blues (18,65\,\%) y Folk (10,99\,\%). El 29,04\,\% es la estimación para esa grabación. El 29,44\,\% del Cuadro~\ref{tab:genero} corresponde al acierto de la clase principal sobre las 231 pistas.
-
-\subsection{Verificación del dominio público}
-
-El 25 de noviembre se comprobó el sitio desde Quito y Buffalo. Las dos sondas recibieron HTTP 200 en la portada y validaron su certificado. En Cuenca y Los Ángeles, la ruta \texttt{/healthz} devolvió HTTP 200 con estado \texttt{ok}. El alias \texttt{www.upspotify.com} también pasó la validación TLS y respondió HTTP 308 hacia el dominio principal. \href{https://api.globalping.io/v1/measurements/2zjljrWrg4fD6KrOc00021ZPB}{Comprobación de la portada}. \href{https://api.globalping.io/v1/measurements/23LwxYmAOeMHri4xg00021ZPB}{Comprobación de la redirección}.
 
 \section{Conclusiones y prospectivas}
 
