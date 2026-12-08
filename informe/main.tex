@@ -16,7 +16,6 @@
   captionpos=b,upquote=true}
 \renewcommand{\lstlistingname}{Código}
 \newcommand{\capturaprueba}[1]{\includegraphics[width=\linewidth]{#1}}
-
 \DeclareRobustCommand{\autorconcorreo}[2]{#1}
 \newcommand{\mostrarautorconcorreo}[2]{#1\\{\small\href{mailto:#2}{\email{#2}}}}
 \makeatletter
@@ -79,26 +78,53 @@ La portada de cada ficha proviene de \texttt{artworkUrl100}, uno de los campos d
 \begin{figure}[!htbp]
 \centering
 \begin{tikzpicture}[
-  font=\small, box/.style={draw=black!65,rounded corners=2pt,align=center,
-    minimum height=8mm,text width=27mm,inner sep=2pt,fill=blue!4},
-  edge/.style={-{Stealth[length=2mm]},semithick,draw=black!70}]
-  \node[box] (apple) at (0,3.6) {Lista de artistas\\API iTunes};
-  \node[box] (meta) at (3.6,3.6) {Selección y limpieza\\de metadatos};
-  \node[box] (letters) at (7.2,3.6) {Fuentes y CSV\\de letras};
-  \node[box] (record) at (3.6,2.35) {CSV final\\20\,079 pistas};
-  \node[box] (vec) at (3.6,1.1) {Índices TF-IDF\\y Qwen};
-  \node[box] (input) at (0,-.2) {Consulta escrita\\o audio con Whisper};
-  \node[box] (ranking) at (3.6,-.2) {Coseno consulta--pista\\Hasta diez resultados};
-  \node[box] (related) at (7.2,-.2) {Coseno pista--pista\\Tres similares};
-  \draw[edge] (apple) -- (meta);
-  \draw[edge] (meta) -- (record);
-  \draw[edge] (letters) |- (record);
-  \draw[edge] (record) -- (vec);
-  \draw[edge] (vec) -- (ranking);
-  \draw[edge] (input) -- (ranking);
-  \draw[edge] (ranking) -- (related);
+  font=\footnotesize\sffamily,
+  heading/.style={font=\small\sffamily\bfseries,inner sep=1pt},
+  box/.style={rounded corners=2pt,align=center,minimum width=26mm,
+    minimum height=8mm,inner xsep=3pt,inner ysep=2pt},
+  data/.style={box,draw=blue!45!black,fill=blue!5},
+  query/.style={box,draw=teal!65!black,fill=teal!6},
+  output/.style={box,draw=black!60,fill=black!5},
+  wide/.style={minimum width=54mm},
+  edge/.style={-{Stealth[length=1.6mm]},semithick,draw=black!73}]
+
+  \node[heading,text=blue!45!black] at (2.70,0) {Preparación previa};
+  \node[heading,text=teal!65!black] at (8.57,0) {Procesamiento de la consulta};
+
+  \node[data] (itunes) at (1.25,-.86) {\textbf{iTunes Ecuador}\\Fichas y portadas};
+  \node[data] (letters) at (4.15,-.86) {\textbf{Letras}\\Texto o fragmento};
+  \node[data,wide] (catalog) at (2.70,-1.92)
+    {\textbf{CSV de 20\,079 pistas}\\Depurar fichas y unir textos por ID};
+  \node[data,wide] (index) at (2.70,-2.98)
+    {\textbf{Índices del catálogo}\\TF-IDF y Qwen (512 valores)};
+
+  \node[query] (written) at (7.10,-.86) {\textbf{Texto escrito}\\Título o verso};
+  \node[query] (audio) at (10.04,-.86) {\textbf{MP3 o WAV}\\Fragmento};
+  \node[query] (whisper) at (10.04,-1.92) {\textbf{Whisper}\\Transcribe la voz};
+  \node[query,wide] (vector) at (8.57,-2.98)
+    {\textbf{Consulta de texto}\\Vector TF-IDF o vector Qwen};
+
+  \node[output,minimum width=113mm] (ranking) at (5.63,-4.04)
+    {\textbf{Similitud coseno entre la consulta y las pistas del índice elegido}\\
+     Lista ordenada de hasta diez resultados};
+  \node[output,wide] (neighbors) at (2.70,-5.10)
+    {\textbf{Coseno entre canciones}\\3 similares por pista, fuera de los diez};
+  \node[output,wide] (web) at (8.57,-5.10)
+    {\textbf{Resultados y similares en la web}\\Portadas y fragmentos disponibles};
+
+  \draw[edge] (itunes.south) -- (itunes.south |- catalog.north);
+  \draw[edge] (letters.south) -- (letters.south |- catalog.north);
+  \draw[edge] (catalog) -- (index);
+  \draw[edge] (audio) -- (whisper);
+  \draw[edge] (written.south) -- (written.south |- vector.north);
+  \draw[edge] (whisper.south) -- (whisper.south |- vector.north);
+  \draw[edge] (index.south) -- (index.south |- ranking.north);
+  \draw[edge] (vector.south) -- (vector.south |- ranking.north);
+  \draw[edge] (ranking.south -| neighbors.north) -- (neighbors.north);
+  \draw[edge] (ranking.south -| web.north) -- (web.north);
+  \draw[edge] (neighbors.east) -- (web.west);
 \end{tikzpicture}
-\caption{Flujo de preparación, búsqueda y recomendación de UPSpotify.}
+\caption{De las fuentes de datos a las canciones en pantalla. El audio se transcribe antes de entrar al mismo proceso de búsqueda del texto escrito.}
 \label{fig:flujo}
 \end{figure}
 
@@ -174,25 +200,23 @@ scores = (available_vectors @ vector.T).toarray().ravel()
 
 \texttt{fit\_transform} aprende el vocabulario y calcula los pesos a partir de los documentos. Al buscar, \texttt{transform} usa ese mismo vocabulario y los mismos pesos de frecuencia inversa. El producto matricial calcula un puntaje por canción candidata.
 
-\subsection{Embeddings con Qwen}
+\subsection{Literal 6. Representaciones vectoriales con Qwen}
 
-Un \emph{embedding} es un vector denso que representa un texto. Sus coordenadas se obtienen con un modelo entrenado que puede acercar textos relacionados aunque usen palabras distintas. UPSpotify ejecuta \texttt{Qwen3-Embedding-0.6B} mediante Ollama \cite{zhang2025qwen}. Cada documento reúne título, artista, créditos, álbum, categoría, género, estilo y la letra disponible. El programa solicita 512 dimensiones, comprueba que los valores sean finitos y normaliza el vector a norma L2. Qwen representa el texto y el buscador calcula el coseno sobre esos vectores.
+Se eligió \texttt{Qwen3-Embedding-0.6B} porque la variante de menor tamaño de la familia admite texto en varios idiomas y se pudo ejecutar en la CPU del servidor mediante Ollama \cite{zhang2025qwen}. Un \emph{embedding} representa un texto con un vector de números. Qwen calcula esos números a partir del texto completo, lo que permite comparar expresiones con vocabulario distinto. TF-IDF asigna pesos a los términos que aparecen en el texto.
 
-Los vectores de las 20\,079 fichas se guardan en un \texttt{.npz} respetando el orden del CSV. El índice lleva una firma del catálogo y un identificador de la versión del modelo para detectar cambios. Al reconstruirlo se pueden reutilizar los vectores de los documentos cuyo texto se mantiene. En una búsqueda, Ollama genera el vector de la consulta con una instrucción de recuperación musical. Después se compara ese vector con la matriz de fichas ya calculada.
+Antes de la búsqueda, se unieron el título, el artista, los demás metadatos y la letra disponible de cada pista. Ollama recibió esos textos por lotes y devolvió un vector de 512 dimensiones por ficha. Se validaron y normalizaron los vectores a norma L2 y se guardaron en el orden del CSV, con la firma del catálogo y la versión del modelo. Al buscar, solo se genera el vector de la consulta, precedida por una instrucción de recuperación musical. La aplicación conserva el procedimiento del literal 2. Ordena por similitud coseno, devuelve hasta diez pistas y calcula para cada una tres similares excluyendo a las diez del listado.
 
-\begin{lstlisting}[language=Python,caption={Generación de embeddings con Ollama y normalización de los vectores.}]
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}[language=Python,caption={Petición a Ollama y normalización. Se omitieron parámetros de ejecución.}]
 respuesta = _ollama('/api/embed', {
-    'model': MODELO_EMBEDDINGS,
-    'input': textos,
+    'model': MODELO_EMBEDDINGS, 'input': textos,
     'dimensions': DIMENSIONES,
-    'keep_alive': '30m',
-    'options': {'num_ctx': 4096},
 }, timeout=timeout)
 vectores = np.array(respuesta['embeddings'], dtype=np.float32)
 normas = np.linalg.norm(vectores, axis=1, keepdims=True)
-# Tras validar dimensiones, valores y normas:
 return vectores / normas
 \end{lstlisting}
+\end{minipage}
 
 \subsection{Diez resultados y tres canciones similares}
 
@@ -218,11 +242,11 @@ para cada pista en top:
 devolver top y sus similares
 \end{lstlisting}
 
-\subsection{Entrada de audio con Whisper}
+\subsection{Literal 5. Búsqueda por audio con Whisper}
 
-La búsqueda por audio recibe MP3 o WAV y utiliza el modelo multilingüe \texttt{small} de Whisper con \texttt{faster-whisper}. PyAV decodifica la pista y la convierte a mono a 16 kHz. Se usa un filtro de cambio de tempo a 2$\times$ para reducir la duración de la señal conservando el tono. El archivo puede durar hasta 15 minutos y pesar hasta 64 MB. Whisper devuelve las palabras reconocidas en el idioma seleccionado o detectado. Cuando la transcripción es larga, se busca un pasaje útil a lo largo del texto comparándolo con las letras del catálogo, en vez de cortar la consulta al principio del audio.
+Se eligió Whisper \texttt{small} para reconocer voz en varios idiomas e integrarlo al servidor sin GPU \cite{radford2023whisper}. La implementación usa \texttt{faster-whisper} en CPU con cuantización de 8 bits. Al cargar un MP3 o WAV, PyAV lo convierte a audio mono de 16 kHz y aplica un cambio de tempo a 2$\times$ que conserva el tono. El archivo puede durar hasta 15 minutos y pesar hasta 64 MB. Whisper detecta el idioma o usa el seleccionado, omite tramos sin voz y transcribe las palabras.
 
-La consulta de voz aplica ajustes para mejorar el resultado cuando se dicta un título con palabras de instrucción o con errores. Por ejemplo, se retira una instrucción como \emph{search for} si el texto completo no es ya una coincidencia exacta. Después se comparan título y artista por caracteres. Para una frase de letra también se puede verificar si una secuencia contigua coincide salvo en una palabra. El método de búsqueda elegido sigue siendo TF-IDF o Qwen. La Fig.~\ref{fig:audio} documenta una prueba que usa voz en la parte final del archivo.
+Si la transcripción supera 250 caracteres, se compara con el índice de letras y se busca un pasaje consecutivo útil en cualquier parte del texto. La consulta resultante entra al buscador TF-IDF o Qwen y devuelve la lista con sus recomendaciones. Cuando se dicta un título, el sistema puede retirar expresiones como \emph{search for} y comparar el título y el artista por caracteres. La ventaja es que se puede buscar sin conocer el título. La calidad depende de la voz reconocida y del texto disponible en el catálogo. El canto con acompañamiento puede dificultar la transcripción y un fragmento instrumental carece de palabras para buscar.
 
 \subsection{Máquina y publicación por HTTPS}
 
@@ -254,7 +278,7 @@ La interfaz muestra la clase con mayor probabilidad y las dos siguientes. Estos 
 \section{Experimentos}
 \subsection{Comparación funcional de los buscadores}
 
-Se usaron los mismos tres textos escritos en la barra de búsqueda con ambos métodos. Los dos primeros combinan título y artista. El tercero, \emph{solo rock}, permite comprobar el filtro por género. Por cada texto y método se hizo una solicitud de calentamiento y luego se midieron cinco, para un total de 30 mediciones. En cada respuesta se comprobó que hubiera diez resultados distintos y tres recomendaciones por pista fuera de ese listado.
+Se utilizaron las mismas tres consultas con los dos métodos. Las dos primeras combinan título y artista. La tercera comprueba el filtro de género escrito en la barra. Para cada combinación se hizo una solicitud de calentamiento y cinco mediciones. Se verificaron diez resultados distintos, tres recomendaciones por pista y la ausencia de los diez resultados dentro de las recomendaciones. En \emph{solo rock} también se comprobó el género devuelto. Se midieron 30 solicitudes.
 
 \begin{table}[tb]
 \caption{Mediana de latencia de ida y vuelta por HTTPS en la red local, en ms. Cinco mediciones por consulta y método.}
@@ -271,9 +295,9 @@ solo rock & 28,7 & 750,9 \\
 \end{tabular}
 \end{table}
 
-Las 30 solicitudes cumplieron esas condiciones. La latencia es el tiempo desde que se envía la consulta hasta que se recibe la respuesta. Cada mediana del Cuadro~\ref{tab:tiempos} es el tercer valor al ordenar los cinco tiempos de menor a mayor. Como 1\,000 ms equivalen a un segundo, para \emph{Gasolina Daddy Yankee} los 40,6 ms de TF-IDF son 0,0406 segundos y los 897,6 ms de Qwen son 0,8976 segundos. En las tres consultas, las medianas de TF-IDF quedaron por debajo de 0,05 segundos y las de Qwen entre 0,75 y 0,90 segundos, aproximadamente. La relevancia del orden se evaluaría con canciones esperadas para cada consulta y una métrica como precisión en los primeros diez resultados \cite{manning2008}.
+Las 30 solicitudes cumplieron esas condiciones. La latencia se midió desde el envío hasta la recepción. Cada mediana del Cuadro~\ref{tab:tiempos} es el tercer tiempo al ordenar las cinco mediciones. Para \emph{Gasolina Daddy Yankee}, 40,6 y 897,6 ms equivalen a 0,0406 y 0,8976 segundos, respectivamente. TF-IDF tardó menos en los tres casos. Qwen permite comparar el contexto de las fichas, pero necesita ejecutar el modelo para cada consulta y mantener Ollama y el índice vectorial disponibles.
 
-En otra prueba se registró la posición de una canción esperada. TF-IDF y Qwen devolvieron primero \emph{Enter Sandman} y \emph{Gasolina} al consultar por título e intérprete. Los dos recuperaron primero \emph{Mujer Amante}, de Rata Blanca, al escribir \texttt{mujer amam rata blnca}. La consulta de letra \emph{Libiamo ne lieti calici} devolvió primero la versión de Plácido Domingo en los dos modos. El ensayo fue sobre cuatro consultas concretas.
+En una prueba de orden, ambos métodos pusieron primero \emph{Enter Sandman} y \emph{Gasolina} al buscar por título y artista, \emph{Mujer Amante} con \texttt{mujer amam rata blnca} y la versión de Plácido Domingo con \emph{Libiamo ne lieti calici}. El resultado fue igual en esas cuatro consultas. Para determinar si alguno ordena mejor en general se requiere una colección de consultas con resultados relevantes evaluados \cite{manning2008}.
 
 \subsection{Consulta escrita en la interfaz}
 
@@ -286,9 +310,9 @@ En el navegador se buscó \emph{Enter Sandman Metallica} con TF-IDF. La página 
 \label{fig:ejecucion}
 \end{figure}
 
-\subsection{Carga de audio en la interfaz}
+\subsection{Pruebas con voz y con un fragmento cantado}
 
-En \emph{Buscar por audio} se cargó un WAV de 104,05 segundos. La grabación de prueba incluye voz sintética que pronuncia el título y el intérprete después del segundo 100. Se seleccionó inglés y el modo \emph{Embeddings con Qwen}. Al pulsar \emph{Transcribir y buscar}, la página envió el archivo al servidor y mostró el texto reconocido. \emph{The Unforgiven}, de Metallica, apareció en el primer puesto. La Fig.~\ref{fig:audio} muestra el archivo cargado y el resultado.
+Primero se cargó un WAV de 104,05 segundos con voz sintética que pronuncia el título y el artista después del segundo 100. La subida y la transcripción tardaron 8,65 segundos en la red local. Los dos métodos devolvieron \emph{The Unforgiven}, de Metallica, en el primer puesto. Al repetir el ensayo se comprobó que los dos devolvían diez resultados y tres similares por pista fuera de ese grupo. La Fig.~\ref{fig:audio} muestra la búsqueda con Qwen.
 
 \begin{figure}[!tb]
 \centering
@@ -297,9 +321,7 @@ En \emph{Buscar por audio} se cargó un WAV de 104,05 segundos. La grabación de
 \label{fig:audio}
 \end{figure}
 
-La subida y el reconocimiento del WAV tardaron 8,65 segundos en la red local. Los dos métodos devolvieron \emph{The Unforgiven} en primera posición. Para probar canto con acompañamiento se usó un recorte de 24 segundos y la \href{https://freemusicarchive.org/music/MIT_Symphony_Orchestra/An_Opera_Evening/La_Traviata_Brindisi_Verdi/}{grabación completa del brindis de \emph{La traviata}} (221,23 s), interpretada por la MIT Symphony Orchestra. El criterio fue recuperar la misma obra, disponible en versiones de Plácido Domingo.
-
-Con el recorte, TF-IDF devolvió versiones de la obra en los puestos 4 y 5. Al usar la grabación completa, las devolvió en los puestos 2 y 3. Qwen quedó fuera de los diez primeros en ambas entradas. Whisper reconoció 20 palabras con el recorte y 51 con la grabación completa. En este caso, la búsqueda escrita funcionó con los dos métodos y la consulta derivada del canto favoreció a TF-IDF.
+Para el literal 5 se probó un \textbf{recorte real de 24 segundos} del brindis de \emph{La traviata}, interpretado por la MIT Symphony Orchestra. TF-IDF recuperó la misma obra en versiones de Plácido Domingo en los puestos 4 y 5. Con la \href{https://freemusicarchive.org/music/MIT_Symphony_Orchestra/An_Opera_Evening/La_Traviata_Brindisi_Verdi/}{grabación completa} (221,23 s), las recuperó en los puestos 2 y 3. Qwen devolvió diez pistas en ambos ensayos y ninguna correspondía a la obra. Whisper devolvió 20 y 51 palabras, respectivamente. Se comprobó la recuperación por obra, como permite el catálogo, en una sola pieza con canto y acompañamiento.
 
 \subsection{Comparación de las predicciones de género}
 

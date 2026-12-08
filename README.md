@@ -4,7 +4,7 @@ UPSpotify permite buscar entre **20.079 canciones de 387 artistas** por título,
 
 ## Informe y defensa
 
-La presentación recorre la preparación del catálogo, la búsqueda, los experimentos y la publicación en Ubuntu. Incluye fórmulas, fragmentos de código y capturas de la aplicación, y termina con la demostración en la web. El guion sigue el mismo recorrido. [Presentación en Prezi](https://prezi.com/p/aoigc_wuvc_t/upspotify--de-la-frase-a-la-cancion/) · [Guion de exposición en PDF](informe/Guion-defensa-UPSpotify.pdf)
+La presentación recorre la preparación del catálogo, la búsqueda, los experimentos y la publicación en Ubuntu. El guion sigue sus nueve diapositivas y explica los dos puntos extra, cómo leer los resultados y qué mostrar en la demostración. [Presentación en Prezi](https://prezi.com/p/aoigc_wuvc_t/upspotify--de-la-frase-a-la-cancion/) · [Guion de exposición en PDF](informe/Guion-defensa-UPSpotify.pdf) · [Guion editable](informe/guion-defensa.md)
 
 El informe recoge el método, los resultados y las limitaciones del proyecto en 12 páginas con el formato Springer LNCS. [Informe en PDF](informe/UPSpotify-LNCS.pdf) · [Fuente en LaTeX](informe/main.tex) · [Guía para repetir las pruebas](informe/LEEME.md)
 
