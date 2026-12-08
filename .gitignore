@@ -11,3 +11,6 @@ venv/
 /.playwright-cli/
 /tmp/
 /*.zip
+/informe/Guion-defensa-UPSpotify.pdf
+/informe/guion-defensa.md
+/output/pdf/Guion-defensa-UPSpotify.pdf

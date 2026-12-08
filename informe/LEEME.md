@@ -6,7 +6,7 @@ Karla Marcela Méndez Valenzuela, Carlos Alejandro Coronel Quilachamim, Santiago
 
 El informe usa la plantilla Springer LNCS. Explica cómo se reunieron las 20.079 canciones, cómo se incorporaron portadas y letras, cómo funcionan los buscadores y cómo se publicó la aplicación en Ubuntu con dominio propio. Incluye las métricas de los modelos de género sobre las mismas pistas de prueba. [Informe en PDF](UPSpotify-LNCS.pdf) · [Fuente principal en LaTeX](main.tex) · [Proyecto en Overleaf](https://es.overleaf.com/project/6b033269dfe4b41d9406870d)
 
-El guion sigue las nueve diapositivas de la defensa. Explica cómo funcionan la búsqueda por audio y los vectores de Qwen, qué significan las mediciones y cómo mostrar la aplicación al final. [Presentación en Prezi](https://prezi.com/p/aoigc_wuvc_t/upspotify--de-la-frase-a-la-cancion/) · [Guion de exposición en PDF](Guion-defensa-UPSpotify.pdf) · [Guion editable](guion-defensa.md)
+La presentación de la defensa muestra cómo funcionan la búsqueda por audio y los vectores de Qwen. La última parada incluye una prueba de resultados y recomendaciones. [Presentación en Prezi](https://prezi.com/p/aoigc_wuvc_t/upspotify--de-la-frase-a-la-cancion/)
 
 ## Datos y programas
 
@@ -15,6 +15,8 @@ El guion sigue las nueve diapositivas de la defensa. Explica cómo funcionan la 
 - Las letras se buscaron por título e intérprete. Cuando correspondía se guardó un fragmento. Los textos del CSV de trabajo se incorporaron por identificador de pista. [Extracción de letras y fragmentos](../UPSpotify/ampliado/extraer_letras.py) · [Consulta a lyrics.ovh](../UPSpotify/ampliado/rellenar_letras_ovh.py) · [Importación de textos](../UPSpotify/ampliado/importar_letras.py)
 
 ## Pruebas en la interfaz
+
+Para repetir el ejemplo de la guía del proyecto, se busca «Vivo por amarte» con TF-IDF y se pulsa **Escuchar** en la segunda fila. La lista principal tiene diez resultados y el reproductor muestra tres recomendaciones que quedan fuera de ella. [Captura de los diez resultados](figuras/vivo-por-amarte-resultados.png) · [Captura de las tres recomendaciones](figuras/vivo-por-amarte-segunda.png)
 
 La consulta *Enter Sandman Metallica* con TF-IDF mostró la pista esperada y sus tres canciones similares. En la segunda prueba, se cargó un WAV en inglés. La pantalla mostró el texto reconocido por Whisper y Qwen situó *The Unforgiven* en primer lugar. [Captura de la búsqueda](figuras/web-busqueda.png) · [Captura del WAV cargado](figuras/web-audio.png)
 

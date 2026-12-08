@@ -4,7 +4,7 @@ UPSpotify permite buscar entre **20.079 canciones de 387 artistas** por título,
 
 ## Informe y defensa
 
-La presentación recorre la preparación del catálogo, la búsqueda, los experimentos y la publicación en Ubuntu. El guion sigue sus nueve diapositivas y explica los dos puntos extra, cómo leer los resultados y qué mostrar en la demostración. [Presentación en Prezi](https://prezi.com/p/aoigc_wuvc_t/upspotify--de-la-frase-a-la-cancion/) · [Guion de exposición en PDF](informe/Guion-defensa-UPSpotify.pdf) · [Guion editable](informe/guion-defensa.md)
+La presentación recorre la preparación del catálogo, la búsqueda, los experimentos y la publicación en Ubuntu. La última parada muestra la búsqueda «Vivo por amarte» y las recomendaciones de la segunda pista. [Presentación en Prezi](https://prezi.com/p/aoigc_wuvc_t/upspotify--de-la-frase-a-la-cancion/)
 
 El informe recoge el método, los resultados y las limitaciones del proyecto en 12 páginas con el formato Springer LNCS. [Informe en PDF](informe/UPSpotify-LNCS.pdf) · [Fuente en LaTeX](informe/main.tex) · [Guía para repetir las pruebas](informe/LEEME.md)
 
@@ -24,6 +24,8 @@ El catálogo quedó con **12.260 pistas con texto**. Se incorporaron 12.209 text
 Ambos métodos usan la similitud coseno para ordenar hasta diez resultados. Para cada pista se buscan hasta tres canciones similares fuera de ese listado. El porcentaje de un resultado compara la consulta con la canción. El porcentaje de una recomendación compara la pista elegida con otra del catálogo. Las similares de la primera pista aparecen junto al resultado. Al pulsar **Escuchar** en otra pista, sus similares aparecen debajo del reproductor. [Diagrama y pseudocódigo](UPSpotify/ampliado/METODOLOGIA_UPSpotify.md)
 
 ## Resultados de las pruebas
+
+En la prueba local con TF-IDF, «Vivo por amarte» devolvió diez canciones distintas. Al pulsar **Escuchar** en la segunda, *Por Amarte* de Enrique Iglesias, aparecieron *Escape*, *Bailamos* y *Hero*. Las tres pistas estaban fuera del listado inicial. [Diez resultados](informe/figuras/vivo-por-amarte-resultados.png) · [Recomendaciones de la segunda pista](informe/figuras/vivo-por-amarte-segunda.png)
 
 Las tres consultas se ejecutaron con ambos métodos. En cada caso se midieron cinco solicitudes después de una de calentamiento. La mediana es el tercer tiempo al ordenar esas cinco mediciones. Las 30 respuestas devolvieron diez resultados y tres canciones similares por resultado fuera de la lista principal. [Registros de TF-IDF](informe/pruebas/tfidf.json) · [Registros de Qwen](informe/pruebas/qwen.json)
 
